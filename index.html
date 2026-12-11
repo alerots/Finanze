@@ -19,27 +19,6 @@
 
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com/3.4.16"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    colors: {
-                        darkBg: '#0d1117',
-                        darkCard: '#161b22',
-                        darkBorder: '#30363d',
-                        brandGreen: '#2ea043',
-                        brandRed: '#f85149',
-                        brandBlue: '#38bdf8',
-                        brandPurple: '#a855f7',
-                        brandOrange: '#f97316',
-                        brandDarkYellow: '#ca8a04'
-                    }
-                }
-            }
-        }
-    </script>
-
     <!-- Chart.js, Datalabels & Lucide Icons CDN -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7"></script>
     <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
@@ -97,7 +76,6 @@
         /* ===== BILANCIO: barre orizzontali animate (Annuale sopra, Mensile sotto) ===== */
         #balance-stack { display: flex; flex-direction: column; gap: 12px; height: 560px; margin-bottom: 16px; }
         .bal-card {
-            --c-inc: #2ea043; --c-exp: #f85149; --c-inv: #eab308;
             --g-inc: 46,160,67; --g-exp: 248,81,73; --g-inv: 234,179,8;
             --g-acc: 56,189,248; /* azzurro come il selettore in alto */
             position: relative; overflow: hidden; flex: 1 1 0; min-height: 0;
@@ -106,7 +84,7 @@
             background: radial-gradient(120% 80% at 0% 0%, rgba(var(--g-inc), .11), transparent 60%), #161b22;
             box-shadow: 0 12px 32px -14px rgba(0,0,0,.7);
         }
-        .bal-y { --c-inc: #38bdf8; --c-exp: #a855f7; --c-inv: #cbd5e1; --g-inc: 56,189,248; --g-exp: 168,85,247; --g-inv: 203,213,225; }
+        .bal-y { --g-inc: 56,189,248; --g-exp: 168,85,247; --g-inv: 203,213,225; }
         .bal-card.enter { animation: balIn .75s cubic-bezier(.22,1,.36,1) both; }
         @keyframes balIn { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
         @keyframes balSwap { from { opacity: 0; transform: translateY(-7px); } to { opacity: 1; transform: none; } }
@@ -481,15 +459,32 @@
                     <button onclick="applyDbCategoryFilter()" class="w-full py-2 rounded-lg text-xs font-extrabold bg-emerald-500 text-white">Applica</button>
                 </div>
 
+                <!-- PANNELLO FILTRO TIPO / ANNO (si apre toccando "Importo") -->
+                <div id="db-filter-tipo" class="hidden bg-[#0d1117] border border-[#30363d] rounded-2xl p-3 space-y-2">
+                    <div class="flex gap-2">
+                        <select id="db-type-select" class="flex-1 bg-[#161b22] border border-[#30363d] rounded-lg px-2 py-1.5 text-slate-200 text-xs">
+                            <option value="">Tutti i tipi</option>
+                            <option value="Entrata">Entrata</option>
+                            <option value="Uscita">Uscita</option>
+                            <option value="Investito">Investito</option>
+                        </select>
+                        <select id="db-year-select" class="flex-1 bg-[#161b22] border border-[#30363d] rounded-lg px-2 py-1.5 text-slate-200 text-xs"></select>
+                    </div>
+                    <button onclick="applyDbTypeYearFilter()" class="w-full py-2 rounded-lg text-xs font-extrabold bg-emerald-500 text-white">Applica</button>
+                </div>
+
+                <!-- RIEPILOGO DEI RISULTATI FILTRATI -->
+                <div id="db-summary" class="px-1 text-[11px] font-bold text-slate-400 flex flex-wrap gap-x-3 gap-y-1"></div>
+
                 <div class="overflow-x-auto">
                     <table class="w-full text-center text-sm">
                         <thead>
                             <tr class="text-slate-400 border-b border-[#30363d] font-bold">
                                 <th class="pb-3 w-16 cursor-pointer" onclick="toggleDbFilter('data')">Data</th>
                                 <th class="pb-3 w-24 cursor-pointer" onclick="toggleDbFilter('categoria')">Categoria</th>
-                                <th class="pb-3 w-20">Importo</th>
+                                <th class="pb-3 w-20 cursor-pointer" onclick="toggleDbFilter('tipo')">Importo</th>
                                 <th class="pb-3 min-w-[160px]">
-                                    <input type="text" id="db-note-search" oninput="applyDbNoteFilter(this.value)" placeholder="Cerca nelle note..." class="w-full text-left bg-[#161b22] border border-[#30363d] rounded-lg px-2 py-1 text-[11px] font-medium text-slate-200 placeholder:text-slate-500 normal-case">
+                                    <input type="text" id="db-note-search" oninput="applyDbNoteFilterDebounced(this.value)" placeholder="Cerca nelle note..." class="w-full text-left bg-[#161b22] border border-[#30363d] rounded-lg px-2 py-1 text-[11px] font-medium text-slate-200 placeholder:text-slate-500 normal-case">
                                 </th>
                                 <th id="db-actions-header" class="pb-3 w-16">Azioni</th>
                             </tr>
@@ -497,6 +492,7 @@
                         <tbody id="db-full-table" class="divide-y divide-[#30363d]/50 font-medium"></tbody>
                     </table>
                 </div>
+                <button id="db-more-btn" onclick="showMoreDb()" class="hidden w-full py-2.5 rounded-xl text-xs font-extrabold bg-[#0d1117] border border-[#30363d] text-sky-400"></button>
             </div>
         </section>
 
@@ -574,6 +570,17 @@
         <!-- INVESTIMENTI -->
         <section id="view-investimenti" class="tab-view hidden space-y-6">
 
+            <!-- TOGGLE STORICO: spento = solo fondi attuali (default, non viene memorizzato); acceso = tutti i fondi presenti in Investimenti.txt -->
+            <div class="flex items-center justify-between px-2">
+                <div>
+                    <div class="text-xs font-extrabold text-slate-300 uppercase tracking-wider">Storico</div>
+                    <div id="storico-hint" class="text-[11px] text-slate-500">Solo fondi attuali</div>
+                </div>
+                <button id="storico-toggle" role="switch" aria-checked="false" aria-label="Mostra anche i fondi venduti" onclick="toggleStorico()" class="relative w-12 h-7 rounded-full" style="background:#30363d; transition: background .25s;">
+                    <span id="storico-knob" class="absolute rounded-full bg-white" style="top:2px; left:2px; width:24px; height:24px; transition: transform .25s;"></span>
+                </button>
+            </div>
+
             <!-- DUE RING SEPARATI: composizione dell'investito e composizione del guadagno -->
             <div class="bg-[#161b22] border border-[#30363d] rounded-3xl p-5 space-y-4 shadow-xl">
                 <div class="grid grid-cols-2 gap-3">
@@ -600,6 +607,7 @@
                     <div class="flex-1 text-center">
                         <div id="fund-name" class="text-lg font-black text-sky-400">-</div>
                         <div id="fund-latest-pct" class="text-sm font-extrabold">-</div>
+                        <div id="fund-status" class="hidden text-[11px] font-bold text-amber-400 mt-0.5"></div>
                     </div>
                     <button onclick="changeFund(1)" class="p-2 rounded-xl bg-[#0d1117] border border-[#30363d] text-slate-400 hover:text-white"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
                 </div>
@@ -635,7 +643,7 @@
         Chart.register(ChartDataLabels);
 
         let allTransactions = [];
-        let categoriesList = [];
+        let rejectedLines = {}; // righe non valide dei file YYYY.txt: nel salvataggio vengono rimesse com'erano, così non si perde nulla
         let currentYear = '2026';
         let currentMonth = 6; // Luglio (0-indexed: 6)
         let currentRiepilogoYear = '2026';
@@ -649,6 +657,7 @@
         // Investimenti: transazioni caricate da Investimenti.txt (formato separato dalle spese)
         let investmentTransactions = [];
         let currentFundIndex = 0;
+        let storicoOn = false; // Storico spento di default (e non viene memorizzato): si vedono solo i fondi attuali
 
         // Gestione modifica/cancellazione transazioni dal Database
         let txIdCounter = 1;
@@ -657,19 +666,44 @@
 
         const monthNames = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"];
 
-        // Formattazione valuta unica per tutto il progetto: es. 123,4€
+        // Formattazione valuta unica per tutto il progetto, sempre con 2 decimali: es. 123,40€
         function formatCurrency(amount) {
-            return (amount || 0).toFixed(1).replace('.', ',') + '€';
+            let n = Number(amount) || 0;
+            if (Math.abs(n) < 0.005) n = 0; // evita "-0,00€"
+            return n.toFixed(2).replace('.', ',') + '€';
+        }
+
+        // Legge un numero scritto con virgola O con punto come separatore decimale (12,4 = 12.4).
+        // Se compaiono entrambi, l'ultimo è il decimale e l'altro il separatore delle migliaia (1.234,56 = 1,234.56).
+        // Restituisce null se il valore non è un numero valido (così non diventa uno 0 silenzioso).
+        function parseAmount(value) {
+            if (value === null || value === undefined) return null;
+            const s = String(value).trim().replace(/\s/g, '').replace(/€/g, '');
+            if (!/^[+-]?[\d.,]*\d[\d.,]*$/.test(s)) return null;
+            const sep = Math.max(s.lastIndexOf('.'), s.lastIndexOf(','));
+            let intPart = (sep === -1 ? s : s.slice(0, sep)).replace(/[.,]/g, '');
+            const decPart = sep === -1 ? '' : s.slice(sep + 1);
+            if (intPart === '' || intPart === '+' || intPart === '-') intPart += '0';
+            const n = Number(intPart + '.' + (decPart || '0'));
+            return Number.isFinite(n) ? n : null;
         }
 
         // Stato filtri Database Movimenti
-        let dbFilters = {
-            dateFrom: null,   // Date object o null
-            dateTo: null,     // Date object o null
-            sortOrder: 'desc', // 'desc' = recenti->vecchi, 'asc' = vecchi->recenti
-            category: null,   // stringa categoria o null
-            noteQuery: ''     // testo ricerca note
-        };
+        function emptyDbFilters() {
+            return {
+                dateFrom: null,   // Date object o null
+                dateTo: null,     // Date object o null
+                sortOrder: 'desc', // 'desc' = recenti->vecchi, 'asc' = vecchi->recenti
+                category: null,   // stringa categoria o null
+                type: null,       // 'Entrata' | 'Uscita' | 'Investito' o null
+                year: null,       // anno (stringa) o null
+                noteQuery: ''     // testo ricerca note
+            };
+        }
+        let dbFilters = emptyDbFilters();
+        const DB_PAGE = 200;      // righe mostrate per volta nel Database
+        let dbVisible = DB_PAGE;
+        let dbNoteTimer = null;
 
         document.addEventListener('DOMContentLoaded', () => {
             lucide.createIcons();
@@ -687,8 +721,6 @@
             try {
                 const g = localStorage.getItem(GREETING_KEY);
                 if (g) return g;
-                const oldName = localStorage.getItem('financeAppUserName'); // compatibilità con la versione precedente
-                if (oldName) return `Bentornato ${oldName}!`;
             } catch (err) {}
             return 'Benvenuto!';
         }
@@ -710,12 +742,18 @@
         }
 
         // Legge file .txt dove ogni riga è un oggetto JSON di transazione, es:
-        // {"Data": "01/01/26", "Tipo": "Uscita", "Categoria": "Spesa", "Importo": "5.1", "Note": ""}
+        // {"Data": "01/01/26", "Tipo": "Uscita", "Categoria": "Spesa", "Importo": "5,1", "Note": ""}
         function handleFileSelect(event) {
-            const files = Array.from(event.target.files);
-            if (!files.length) return;
+            const input = event.target;
+            // Solo veri file .txt: esclude zip e file nascosti (es. "._2026.txt" creati da macOS)
+            const files = Array.from(input.files).filter(f => /\.txt$/i.test(f.name) && !f.name.startsWith('.'));
+            if (!files.length) {
+                input.value = '';
+                alert('Nessun file .txt trovato nella selezione.');
+                return;
+            }
 
-            let filePromises = files.map(file => {
+            const filePromises = files.map(file => {
                 return new Promise((resolve) => {
                     const reader = new FileReader();
                     reader.onload = (e) => resolve({ fileName: file.name, text: e.target.result });
@@ -725,54 +763,71 @@
             });
 
             Promise.all(filePromises).then(results => {
+                input.value = ''; // permette di riselezionare la stessa cartella con "Ricarica"
+
                 allTransactions = [];
                 investmentTransactions = [];
+                rejectedLines = {};
                 txIdCounter = 1;
-                let investIdCounter = 1;
+                const problems = [];
 
                 results.filter(r => r !== null).forEach(res => {
                     const isInvestFile = /investimenti/i.test(res.fileName);
-                    const lines = res.text.split(/\r?\n/);
-                    lines.forEach(line => {
+                    const yearMatch = res.fileName.match(/^(\d{4})\.txt$/i);
+                    const reportable = isInvestFile || !!yearMatch; // altri file (es. Categorie.txt) si leggono in silenzio
+
+                    res.text.split(/\r?\n/).forEach((line, idx) => {
                         const trimmed = line.trim();
                         if (!trimmed) return;
-                        try {
-                            const item = JSON.parse(trimmed);
-                            const parsedDate = parseItalianDate(item.Data);
-                            if (!parsedDate) return;
 
-                            if (isInvestFile) {
-                                if (!item.Fondo) return; // riga senza fondo, non ricostruibile
-                                investmentTransactions.push({
-                                    id: investIdCounter++,
-                                    date: parsedDate,
-                                    rawDate: item.Data,
-                                    fund: item.Fondo,
-                                    totale: parseFloat(String(item.Totale).trim().replace(',', '.')) || 0,
-                                    rendimentoPct: parseFloat(String(item['Rendimento%']).trim().replace(',', '.')) || 0,
-                                    rendimentoEuro: parseFloat(String(item['Rendimento€']).trim().replace(',', '.')) || 0
-                                });
-                            } else {
-                                if (!item.Tipo || !item.Categoria) return; // riga incompleta, viene ignorata invece di creare una voce fantasma
-                                allTransactions.push({
-                                    id: txIdCounter++,
-                                    date: parsedDate,
-                                    rawDate: item.Data,
-                                    type: item.Tipo,
-                                    category: item.Categoria,
-                                    amount: parseFloat(String(item.Importo).trim().replace(',', '.')) || 0,
-                                    notes: item.Note || ''
-                                });
+                        // Riga non valida: non viene caricata, viene segnalata e (per i file anno)
+                        // ricordata per rimetterla identica nel file quando si salva
+                        const reject = (reason) => {
+                            if (!reportable) return;
+                            problems.push(`${res.fileName} riga ${idx + 1}: ${reason}`);
+                            if (yearMatch) {
+                                const key = `${yearMatch[1]}.txt`;
+                                (rejectedLines[key] = rejectedLines[key] || []).push(trimmed);
                             }
-                        } catch (err) {
-                            // riga non valida, viene semplicemente ignorata
+                        };
+
+                        let item;
+                        try { item = JSON.parse(trimmed); } catch (err) { reject('non è JSON valido'); return; }
+                        if (!item || typeof item !== 'object') { reject('formato non valido'); return; }
+
+                        const parsedDate = parseItalianDate(item.Data);
+                        if (!parsedDate) { reject('data non valida'); return; }
+
+                        if (isInvestFile) {
+                            const totale = parseAmount(item.Totale);
+                            const pct = parseAmount(item['Rendimento%']);
+                            const euro = parseAmount(item['Rendimento€']);
+                            if (!item.Fondo) { reject('fondo mancante'); return; }
+                            if (totale === null || pct === null || euro === null) { reject('importo non valido'); return; }
+                            investmentTransactions.push({
+                                date: parsedDate,
+                                fund: String(item.Fondo).trim(),
+                                totale,
+                                rendimentoPct: pct,
+                                rendimentoEuro: euro
+                            });
+                        } else {
+                            if (!item.Tipo || !item.Categoria) { reject('Tipo o Categoria mancante'); return; }
+                            const amount = parseAmount(item.Importo);
+                            if (amount === null) { reject('importo non valido'); return; }
+                            allTransactions.push({
+                                id: txIdCounter++,
+                                date: parsedDate,
+                                rawDate: item.Data,
+                                type: item.Tipo,
+                                category: item.Categoria,
+                                amount,
+                                notes: item.Note || ''
+                            });
                         }
                     });
                 });
 
-                // Le categorie non arrivano più da un file dedicato: si ricavano
-                // direttamente dalle transazioni caricate (vedi getCategoriesForPeriod)
-                categoriesList = [];
                 modifiedYears.clear();
                 updateSaveButtonVisibility();
 
@@ -793,10 +848,13 @@
                 const hasInvestments = investmentTransactions.length > 0;
                 document.getElementById('nav-investimenti-btn').classList.toggle('hidden', !hasInvestments);
                 currentFundIndex = 0;
+                storicoOn = false;
+                syncStoricoUI();
+                buildFundColors();
                 if (hasInvestments) renderInvestmentsView();
 
                 renderAll();
-                renderDatabaseTable();
+                resetDbFilters(); // azzera i filtri e ridisegna il Database con i dati appena caricati
                 renderRiepilogoTable();
 
                 // Ingresso animato della vista attiva (anche dopo "Ricarica")
@@ -806,6 +864,12 @@
                     if (v === 'dashboard') balReplay();
                     if (v === 'dashboard' || v === 'riepilogo' || v === 'investimenti') revealView(v);
                 }
+
+                if (problems.length) {
+                    const shown = problems.slice(0, 8).join('\n');
+                    const more = problems.length > 8 ? `\n… e altre ${problems.length - 8}` : '';
+                    setTimeout(() => alert(`${problems.length} righe non valide non sono state caricate (nei file restano invariate):\n\n${shown}${more}`), 300);
+                }
             });
         }
 
@@ -813,13 +877,38 @@
 
         const FUND_COLORS = ['#38bdf8', '#a855f7', '#eab308', '#f85149', '#22c55e', '#ec4899', '#06b6d4', '#f97316', '#8b5cf6', '#84cc16'];
 
-        // Elenco fondi presenti, ordinati dal più aggiornato (data ultima transazione) al più vecchio
-        function getFundsList() {
+        // Colore stabile per fondo (ordine di comparsa nel file): non cambia con Storico acceso/spento
+        let fundColorMap = {};
+        function buildFundColors() {
+            fundColorMap = {};
+            investmentTransactions.forEach(t => {
+                if (!(t.fund in fundColorMap)) fundColorMap[t.fund] = FUND_COLORS[Object.keys(fundColorMap).length % FUND_COLORS.length];
+            });
+        }
+
+        function fundMonthKey(d) { return d.getFullYear() * 12 + d.getMonth(); }
+
+        // Tutti i fondi presenti nel file, dal più aggiornato (data ultima transazione) al più vecchio
+        function getAllFunds() {
             const lastDateByFund = {};
             investmentTransactions.forEach(t => {
                 if (!lastDateByFund[t.fund] || t.date > lastDateByFund[t.fund]) lastDateByFund[t.fund] = t.date;
             });
             return Object.keys(lastDateByFund).sort((a, b) => lastDateByFund[b] - lastDateByFund[a]);
+        }
+
+        // Fondi ATTUALI: quelli con almeno una riga nel mese più recente presente in Investimenti.txt
+        // (es. ultimo mese = novembre 2026 -> solo i fondi che hanno novembre 2026). Gli altri sono considerati venduti.
+        function getActiveFunds() {
+            if (investmentTransactions.length === 0) return [];
+            const latestKey = investmentTransactions.reduce((m, t) => Math.max(m, fundMonthKey(t.date)), 0);
+            const active = new Set(investmentTransactions.filter(t => fundMonthKey(t.date) === latestKey).map(t => t.fund));
+            return getAllFunds().filter(f => active.has(f));
+        }
+
+        // Fondi mostrati nel dettaglio/carosello: solo attuali, oppure tutti se Storico è acceso
+        function getFundsList() {
+            return storicoOn ? getAllFunds() : getActiveFunds();
         }
 
         // Ultima transazione (per data) di un fondo specifico
@@ -828,27 +917,48 @@
             return txs.reduce((latest, t) => (!latest || t.date > latest.date) ? t : latest, null);
         }
 
+        function syncStoricoUI() {
+            const btn = document.getElementById('storico-toggle');
+            btn.style.background = storicoOn ? '#0ea5e9' : '#30363d';
+            btn.setAttribute('aria-checked', storicoOn ? 'true' : 'false');
+            document.getElementById('storico-knob').style.transform = storicoOn ? 'translateX(20px)' : 'none';
+            document.getElementById('storico-hint').textContent = storicoOn
+                ? 'Tutti i fondi del file (i venduti restano fuori dai totali)'
+                : 'Solo fondi attuali';
+        }
+
+        function toggleStorico() {
+            storicoOn = !storicoOn;
+            syncStoricoUI();
+            currentFundIndex = 0;
+            const funds = getFundsList();
+            if (funds.length === 0) return;
+            renderFundDetail(funds); // anelli e totali restano sempre sui soli fondi attuali
+            const box = document.getElementById('fund-swipe-container');
+            if (box) Array.from(box.children).forEach((el) => quickIn(el, 0));
+        }
+
         function renderInvestmentsView() {
             const funds = getFundsList();
             if (funds.length === 0) return;
             if (currentFundIndex >= funds.length) currentFundIndex = 0;
 
-            renderInvestRingChart(funds);
+            renderInvestRingChart(getActiveFunds());
             renderFundDetail(funds);
         }
 
         function renderInvestRingChart(funds) {
-            let totalPrincipal = 0; // somma della colonna "Totale" (valore attuale) di ogni fondo, l'ultimo dato disponibile
+            let totalPrincipal = 0; // somma della colonna "Totale" (valore attuale) di ogni fondo attuale, l'ultimo dato disponibile
             let totalGain = 0;
             const fundData = []; // { fund, principal, gain, color }
 
-            funds.forEach((fund, i) => {
+            funds.forEach((fund) => {
                 const latest = getLatestForFund(fund);
                 const gain = latest.rendimentoEuro;
                 const principal = latest.totale; // valore "Totale" del fondo così com'è nel file, identico alla tabella sottostante
                 totalPrincipal += principal;
                 totalGain += gain;
-                fundData.push({ fund, principal, gain, color: FUND_COLORS[i % FUND_COLORS.length] });
+                fundData.push({ fund, principal, gain, color: fundColorMap[fund] });
             });
 
             const colors = fundData.map(f => f.color);
@@ -860,7 +970,7 @@
             gainHeaderEl.innerText = `Guadagno ${formatCurrency(totalGain)}`;
             gainHeaderEl.className = totalGain >= 0 ? 'text-emerald-400' : 'text-red-400';
 
-            const commonOptions = (labelPrefix) => ({
+            const ringOptions = {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
@@ -873,7 +983,7 @@
                     }
                 },
                 cutout: '55%'
-            });
+            };
 
             // Ring 1: come è diviso il capitale investito tra i fondi
             const ctxPrincipal = document.getElementById('investPrincipalRing').getContext('2d');
@@ -884,7 +994,7 @@
                     labels: fundData.map(f => f.fund),
                     datasets: [{ data: fundData.map(f => Math.max(0, f.principal)), backgroundColor: colors, borderWidth: 0 }]
                 },
-                options: commonOptions('Investito')
+                options: ringOptions
             });
 
             // Ring 2: come è diviso il guadagno tra i fondi (stessi colori, canvas separato)
@@ -896,16 +1006,14 @@
                     labels: fundData.map(f => f.fund),
                     datasets: [{ data: fundData.map(f => Math.max(0, f.gain)), backgroundColor: colors, borderWidth: 0 }]
                 },
-                options: commonOptions('Guadagno')
+                options: ringOptions
             });
 
             // Legenda unica, valida per entrambi i ring (stesso colore = stesso fondo)
             const legend = document.getElementById('invest-ring-legend');
-            let legendHtml = '';
-            fundData.forEach(f => {
-                legendHtml += `<span class="flex items-center gap-1.5 text-slate-300"><span class="w-2.5 h-2.5 rounded-full" style="background:${f.color}"></span> ${f.fund}: ${formatCurrency(f.principal)} <span class="${f.gain >= 0 ? 'text-emerald-400' : 'text-red-400'}">(${formatCurrency(f.gain)})</span></span>`;
-            });
-            legend.innerHTML = legendHtml;
+            legend.innerHTML = fundData.map(f =>
+                `<span class="flex items-center gap-1.5 text-slate-300"><span class="w-2.5 h-2.5 rounded-full" style="background:${f.color}"></span> ${f.fund}: ${formatCurrency(f.principal)} <span class="${f.gain >= 0 ? 'text-emerald-400' : 'text-red-400'}">(${formatCurrency(f.gain)})</span></span>`
+            ).join('');
         }
 
         function changeFund(direction) {
@@ -925,11 +1033,18 @@
             const txs = investmentTransactions.filter(t => t.fund === fund).slice().sort((a, b) => a.date - b.date); // ascendente per il grafico
 
             const latest = txs[txs.length - 1];
+            const monthLabel = (d) => `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getFullYear()).slice(-2)}`;
 
             document.getElementById('fund-name').innerText = fund;
             const pctEl = document.getElementById('fund-latest-pct');
             pctEl.innerText = `${latest.rendimentoPct.toFixed(2).replace('.', ',')}%`;
             pctEl.className = 'text-sm font-extrabold ' + (latest.rendimentoPct >= 0 ? 'text-emerald-400' : 'text-red-400');
+
+            // Con Storico acceso i fondi non più attuali sono contrassegnati come venduti
+            const statusEl = document.getElementById('fund-status');
+            const isSold = !getActiveFunds().includes(fund);
+            statusEl.classList.toggle('hidden', !isSold);
+            statusEl.innerText = isSold ? `Venduto · ultimo dato ${monthLabel(latest.date)}` : '';
 
             // Puntini di posizione (come un carosello)
             const dots = document.getElementById('fund-position-dots');
@@ -944,7 +1059,7 @@
             investChartInstance = new Chart(ctx, {
                 type: 'line',
                 data: {
-                    labels: txs.map(t => `${String(t.date.getMonth() + 1).padStart(2, '0')}/${String(t.date.getFullYear()).slice(-2)}`),
+                    labels: txs.map(t => monthLabel(t.date)),
                     datasets: [
                         {
                             label: 'Totale investito (€)',
@@ -987,10 +1102,9 @@
 
             // Tabella transazioni del fondo, più recente in alto
             const tbody = document.getElementById('fund-tx-table');
-            const rowsDesc = txs.slice().sort((a, b) => b.date - a.date);
-            tbody.innerHTML = rowsDesc.map(t => `
+            tbody.innerHTML = txs.slice().sort((a, b) => b.date - a.date).map(t => `
                 <tr class="hover:bg-[#21262d]">
-                    <td class="py-2.5 px-1 text-left text-slate-400">${String(t.date.getMonth() + 1).padStart(2, '0')}/${String(t.date.getFullYear()).slice(-2)}</td>
+                    <td class="py-2.5 px-1 text-left text-slate-400">${monthLabel(t.date)}</td>
                     <td class="py-2.5 px-1 font-bold text-sky-400">${formatCurrency(t.totale)}</td>
                     <td class="py-2.5 px-1 font-semibold ${t.rendimentoEuro >= 0 ? 'text-emerald-400' : 'text-red-400'}">${formatCurrency(t.rendimentoEuro)}</td>
                     <td class="py-2.5 px-1 font-semibold ${t.rendimentoPct >= 0 ? 'text-emerald-400' : 'text-red-400'}">${t.rendimentoPct.toFixed(2).replace('.', ',')}%</td>
@@ -998,103 +1112,67 @@
             `).join('');
         }
 
-        // Ricostruisce il menu a tendina degli anni in base a tutti gli anni presenti nei file caricati
-        function populateYearSelect() {
-            const years = Array.from(new Set(allTransactions.map(t => t.date.getFullYear().toString())))
-                .sort((a, b) => b - a); // dal più recente al più vecchio
-
-            const select = document.getElementById('select-year');
-
-            if (years.length === 0) {
-                select.innerHTML = `<option value="${currentYear}">${currentYear}</option>`;
-                return;
-            }
-
-            select.innerHTML = years.map(y => `<option value="${y}">${y}</option>`).join('');
-
-            // Mantiene l'anno corrente se presente tra i dati caricati, altrimenti seleziona il più recente
-            currentYear = years.includes(currentYear) ? currentYear : years[0];
-            select.value = currentYear;
-        }
-
-        // Ricostruisce il menu a tendina degli anni della vista Riepilogo Annuale
-        function populateRiepilogoYearSelect() {
+        // Ricostruisce un menu a tendina degli anni in base a tutti gli anni presenti nei file caricati
+        // (dal più recente al più vecchio). Mantiene l'anno corrente se c'è ancora, altrimenti sceglie il più recente.
+        function fillYearSelect(selectId, current) {
             const years = Array.from(new Set(allTransactions.map(t => t.date.getFullYear().toString())))
                 .sort((a, b) => b - a);
-
-            const select = document.getElementById('select-year-riepilogo');
+            const select = document.getElementById(selectId);
             if (years.length === 0) {
-                select.innerHTML = `<option value="${currentRiepilogoYear}">${currentRiepilogoYear}</option>`;
-                return;
+                select.innerHTML = `<option value="${current}">${current}</option>`;
+                return current;
             }
-
             select.innerHTML = years.map(y => `<option value="${y}">${y}</option>`).join('');
-            currentRiepilogoYear = years.includes(currentRiepilogoYear) ? currentRiepilogoYear : years[0];
-            select.value = currentRiepilogoYear;
+            const chosen = years.includes(current) ? current : years[0];
+            select.value = chosen;
+            return chosen;
         }
+
+        function populateYearSelect() { currentYear = fillYearSelect('select-year', currentYear); }
+        function populateRiepilogoYearSelect() { currentRiepilogoYear = fillYearSelect('select-year-riepilogo', currentRiepilogoYear); }
 
         function changeRiepilogoYear(val) {
             currentRiepilogoYear = val;
             renderRiepilogoTable();
         }
 
-        // Tabella Categoria x Mese (stile riepilogo Numbers): ogni categoria è una riga,
-        // le entrate (es. Stipendio) vengono evidenziate ed elencate per prime
+        // Riepilogo Annuale. Ogni movimento conta in base al SUO tipo (Entrata, Uscita, Investito),
+        // anche se la categoria è la stessa: una categoria con entrate e uscite non mescola più i due lati.
         function renderRiepilogoTable() {
             const tbody = document.getElementById('riepilogo-table');
             if (!tbody) return;
-            tbody.innerHTML = '';
 
             const yearTxs = allTransactions.filter(t => t.date.getFullYear().toString() === currentRiepilogoYear);
 
-            const catMonthMap = {};
-            const catIsIncome = {};
-
-            yearTxs.forEach(t => {
-                if (t.type === 'Investito') return; // l'investito ha un conteggio separato, non entra nella tabella per categoria
-                if (!catMonthMap[t.category]) catMonthMap[t.category] = new Array(12).fill(0);
-                catMonthMap[t.category][t.date.getMonth()] += t.amount;
-                if (t.type === 'Entrata') catIsIncome[t.category] = true;
-            });
-
-            const cats = Object.keys(catMonthMap).sort((a, b) => {
-                const aInc = catIsIncome[a] ? 0 : 1;
-                const bInc = catIsIncome[b] ? 0 : 1;
-                if (aInc !== bInc) return aInc - bInc;
-                return a.localeCompare(b);
-            });
-
-            // Totali mensili: uscita, entrata, investito (calcolati separatamente dalla tabella per categoria)
             const monthExpense = new Array(12).fill(0);
             const monthIncome = new Array(12).fill(0);
             const monthInvestito = new Array(12).fill(0);
+            const catMonthMap = {}; // solo uscite: categoria -> 12 mesi
 
-            cats.forEach(cat => {
-                const values = catMonthMap[cat];
-                values.forEach((v, i) => {
-                    if (catIsIncome[cat]) monthIncome[i] += v;
-                    else monthExpense[i] += v;
-                });
-            });
             yearTxs.forEach(t => {
-                if (t.type === 'Investito') monthInvestito[t.date.getMonth()] += t.amount;
+                const m = t.date.getMonth();
+                if (t.type === 'Entrata') monthIncome[m] += t.amount;
+                else if (t.type === 'Investito') monthInvestito[m] += t.amount;
+                else if (t.type === 'Uscita') {
+                    monthExpense[m] += t.amount;
+                    if (!catMonthMap[t.category]) catMonthMap[t.category] = new Array(12).fill(0);
+                    catMonthMap[t.category][m] += t.amount;
+                }
             });
 
-            const yearTotalSpent = monthExpense.reduce((s, v) => s + v, 0);
-            const yearTotalIncome = monthIncome.reduce((s, v) => s + v, 0);
-            const yearTotalInvestito = monthInvestito.reduce((s, v) => s + v, 0);
+            const sum = (arr) => arr.reduce((s, v) => s + v, 0);
 
             // La colonna/box "Investito" compare solo se esiste almeno una transazione di quel tipo (come in Dashboard)
             const hasInvestitoRiep = allTransactions.some(t => t.type === 'Investito');
             document.getElementById('riep-widget-box-investito').classList.toggle('hidden', !hasInvestitoRiep);
             document.getElementById('riep-th-investito').classList.toggle('hidden', !hasInvestitoRiep);
 
-            document.getElementById('riep-widget-tot-spesa').innerText = formatCurrency(yearTotalSpent);
-            document.getElementById('riep-widget-tot-entrate').innerText = formatCurrency(yearTotalIncome);
-            document.getElementById('riep-widget-tot-investito').innerText = formatCurrency(yearTotalInvestito);
+            document.getElementById('riep-widget-tot-spesa').innerText = formatCurrency(sum(monthExpense));
+            document.getElementById('riep-widget-tot-entrate').innerText = formatCurrency(sum(monthIncome));
+            document.getElementById('riep-widget-tot-investito').innerText = formatCurrency(sum(monthInvestito));
 
             // Lista mensile (vista RIEPILOGO): un mese per riga, in stile Database Movimenti.
-            // Dove l'importo è 0 la cella resta vuota invece di mostrare "0,0€"
+            // Dove l'importo è 0 la cella resta vuota invece di mostrare "0,00€"
             const monthlyList = document.getElementById('riep-monthly-list');
             if (monthlyList) {
                 monthlyList.innerHTML = monthExpense.map((v, i) => `
@@ -1107,37 +1185,37 @@
                 `).join('');
             }
 
-            // Tabella Categoria: le entrate (es. Stipendio) sono già riepilogate nel box "Entrata" sopra,
-            // quindi qui restano solo le categorie di spesa
-            cats.filter(cat => !catIsIncome[cat]).forEach(cat => {
-                const values = catMonthMap[cat];
-                const total = values.reduce((s, v) => s + v, 0);
+            // Tabella Categoria: solo categorie di spesa, dalla più alta alla più bassa (per totale annuo)
+            const rows = Object.keys(catMonthMap)
+                .map(cat => ({ cat, values: catMonthMap[cat], total: sum(catMonthMap[cat]) }))
+                .sort((a, b) => b.total - a.total || a.cat.localeCompare(b.cat));
 
+            tbody.innerHTML = rows.map(({ cat, values, total }) => {
                 // Mese con la spesa più alta per questa categoria, evidenziato in rosso
                 let maxIdx = -1, maxVal = 0;
                 values.forEach((v, i) => { if (v > maxVal) { maxVal = v; maxIdx = i; } });
-
-                tbody.innerHTML += `
+                return `
                     <tr class="hover:bg-[#21262d]">
                         <td class="sticky left-0 bg-[#161b22] py-2.5 px-3 text-left font-semibold text-slate-200 whitespace-nowrap z-10">${cat}</td>
                         ${values.map((v, i) => `<td class="py-2.5 px-3 ${i === maxIdx ? 'text-red-400 font-black' : 'text-slate-300'}">${v ? formatCurrency(v) : ''}</td>`).join('')}
                         <td class="py-2.5 px-3 font-bold text-slate-400">${formatCurrency(total)}</td>
                     </tr>
                 `;
-            });
+            }).join('');
         }
 
+        // "gg/mm/aa" (o "gg/mm/aaaa") -> Date. Restituisce null se la data non esiste (es. 31/02/26 o testo).
         function parseItalianDate(str) {
-            if (!str) return null;
-            const parts = str.split('/');
-            if (parts.length === 3) {
-                let day = parseInt(parts[0], 10);
-                let month = parseInt(parts[1], 10) - 1;
-                let year = parseInt(parts[2], 10);
-                if (year < 100) year += 2000;
-                return new Date(year, month, day);
-            }
-            return null;
+            if (typeof str !== 'string') return null;
+            const m = str.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/);
+            if (!m) return null;
+            const day = parseInt(m[1], 10);
+            const month = parseInt(m[2], 10) - 1;
+            let year = parseInt(m[3], 10);
+            if (year < 100) year += 2000;
+            const d = new Date(year, month, day);
+            if (d.getFullYear() !== year || d.getMonth() !== month || d.getDate() !== day) return null;
+            return d;
         }
 
         function changeYear(val) { currentYear = val; renderAll(); }
@@ -1150,12 +1228,12 @@
             const yearInc = yearTxs.filter(t => t.type === 'Entrata').reduce((s, t) => s + t.amount, 0);
             const yearExp = yearTxs.filter(t => t.type === 'Uscita').reduce((s, t) => s + t.amount, 0);
             const yearInv = yearTxs.filter(t => t.type === 'Investito').reduce((s, t) => s + t.amount, 0);
-            const yearSav = yearInc - yearInv - yearExp;
+            // Risparmio = liquido effettivamente disponibile: Entrate - Investito - Uscite.
+            // Quanto viene investito non è più liquido, quindi non conta come risparmio (vedi renderBalance).
 
             const monthInc = monthTxs.filter(t => t.type === 'Entrata').reduce((s, t) => s + t.amount, 0);
             const monthExp = monthTxs.filter(t => t.type === 'Uscita').reduce((s, t) => s + t.amount, 0);
             const monthInv = monthTxs.filter(t => t.type === 'Investito').reduce((s, t) => s + t.amount, 0);
-            const monthSav = monthInc - monthInv - monthExp;
 
             // Aggiorna Badge Periodo Selezione
             document.getElementById('current-period-badge').innerText = `${monthNames[currentMonth].toUpperCase()} ${currentYear}`;
@@ -1223,7 +1301,7 @@
                     balCountTo($(`bal-${p}-${k}-amt`), val, `${p}-${k}`);
                 });
 
-                const sav = v.inc - v.inv - v.exp;
+                const sav = v.inc - v.inv - v.exp; // risparmio liquido: Entrate - Investito - Uscite
                 $(`bal-${p}-foot`).style.setProperty('--sg', sav >= 0 ? BAL_SAV[p].pos : BAL_SAV[p].neg);
                 const savEl = $(`bal-${p}-sav`);
                 const wasKey = `${p}-sav`;
@@ -1317,10 +1395,10 @@
                 catMap[t.category] = (catMap[t.category] || 0) + t.amount;
             });
 
-            // Filtra solo categorie con valore > 0 e ordina alfabeticamente
+            // Filtra solo categorie con valore > 0 e ordina dalla spesa più alta alla più bassa
             const sortedCategories = Object.keys(catMap)
                 .filter(cat => catMap[cat] > 0)
-                .sort((a, b) => a.localeCompare(b));
+                .sort((a, b) => catMap[b] - catMap[a] || a.localeCompare(b));
 
             const dataValues = sortedCategories.map(cat => catMap[cat]);
 
@@ -1379,8 +1457,6 @@
         // RENDERING TABELLE CON VISTE INVERTITE
         function renderSubTables(yearTxs, monthTxs) {
             // USCITE TOTALI DEL MESE
-            const tableTotali = document.getElementById('sub-totali-table');
-            tableTotali.innerHTML = '';
             const monthExps = monthTxs.filter(t => t.type === 'Uscita')
                 .slice()
                 .sort((a, b) => {
@@ -1391,53 +1467,47 @@
 
             document.getElementById('total-count-val').innerText = monthExps.length;
 
-            monthExps.forEach(t => {
-                tableTotali.innerHTML += `
+            document.getElementById('sub-totali-table').innerHTML = monthExps.map(t => `
                     <tr class="hover:bg-[#21262d]">
                         <td class="py-3 text-slate-400">${t.date.getDate()}</td>
                         <td class="py-3 font-semibold text-slate-200">${t.category}</td>
                         <td class="py-3 font-bold text-red-400">${formatCurrency(t.amount)}</td>
                         <td class="py-3 text-slate-400 text-xs">${t.notes}</td>
                     </tr>
-                `;
-            });
+                `).join('');
 
-            // USCITE PER CATEGORIA
-            const tableCategoria = document.getElementById('sub-categoria-table');
-            tableCategoria.innerHTML = '';
-            
+            // USCITE PER CATEGORIA: dalla spesa del mese più alta alla più bassa (a parità, quella dell'anno)
             const catYearMap = {}, catMonthMap = {};
             yearTxs.filter(t => t.type === 'Uscita').forEach(t => { catYearMap[t.category] = (catYearMap[t.category] || 0) + t.amount; });
             monthTxs.filter(t => t.type === 'Uscita').forEach(t => { catMonthMap[t.category] = (catMonthMap[t.category] || 0) + t.amount; });
 
-            const allCats = Array.from(new Set([...categoriesList, ...Object.keys(catYearMap), ...Object.keys(catMonthMap)]))
-                .sort((a, b) => a.localeCompare(b));
+            const allCats = Array.from(new Set([...Object.keys(catYearMap), ...Object.keys(catMonthMap)]))
+                .filter(cat => (catMonthMap[cat] || 0) > 0 || (catYearMap[cat] || 0) > 0)
+                .sort((a, b) => (catMonthMap[b] || 0) - (catMonthMap[a] || 0) || (catYearMap[b] || 0) - (catYearMap[a] || 0) || a.localeCompare(b));
 
-            allCats.forEach(cat => {
-                const mVal = catMonthMap[cat] || 0;
-                const yVal = catYearMap[cat] || 0;
-                if (mVal > 0 || yVal > 0) {
-                    tableCategoria.innerHTML += `
+            document.getElementById('sub-categoria-table').innerHTML = allCats.map(cat => `
                         <tr class="hover:bg-[#21262d]">
                             <td class="py-3 font-semibold text-slate-200">${cat}</td>
-                            <td class="py-3 text-right font-bold text-red-400">${formatCurrency(mVal)}</td>
-                            <td class="py-3 text-right text-slate-400">${formatCurrency(yVal)}</td>
+                            <td class="py-3 text-right font-bold text-red-400">${formatCurrency(catMonthMap[cat] || 0)}</td>
+                            <td class="py-3 text-right text-slate-400">${formatCurrency(catYearMap[cat] || 0)}</td>
                         </tr>
-                    `;
-                }
-            });
+                    `).join('');
         }
 
-        function renderDatabaseTable() {
-            const dbTable = document.getElementById('db-full-table');
-            dbTable.innerHTML = '';
+        // Icone di modifica/cancellazione inline (stesso disegno di Lucide): nessuna scansione dell'intera pagina a ogni disegno della tabella
+        const SVG_ATTRS = 'width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+        const ICON_EDIT = `<svg ${SVG_ATTRS}><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>`;
+        const ICON_TRASH = `<svg ${SVG_ATTRS}><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>`;
 
-            // Il Database mostra sempre TUTTE le transazioni caricate (tutti gli anni/file), senza vincolo di periodo
+        function renderDatabaseTable() {
+            // Il Database mostra TUTTE le transazioni caricate (tutti gli anni/file) filtrate solo dai filtri scelti
             let rows = allTransactions.slice();
 
             if (dbFilters.dateFrom) rows = rows.filter(t => t.date >= dbFilters.dateFrom);
             if (dbFilters.dateTo) rows = rows.filter(t => t.date <= dbFilters.dateTo);
             if (dbFilters.category) rows = rows.filter(t => t.category === dbFilters.category);
+            if (dbFilters.type) rows = rows.filter(t => t.type === dbFilters.type);
+            if (dbFilters.year) rows = rows.filter(t => t.date.getFullYear().toString() === dbFilters.year);
             if (dbFilters.noteQuery) {
                 const q = dbFilters.noteQuery.toLowerCase();
                 rows = rows.filter(t => (t.notes || '').toLowerCase().includes(q));
@@ -1451,29 +1521,49 @@
                 return dbFilters.sortOrder === 'asc' ? a.id - b.id : b.id - a.id;
             });
 
+            // Riepilogo dei risultati filtrati (tutti, non solo quelli visibili)
+            const sums = { Entrata: 0, Uscita: 0, Investito: 0 };
+            const counts = { Entrata: 0, Uscita: 0, Investito: 0 };
             rows.forEach(t => {
+                if (Object.prototype.hasOwnProperty.call(sums, t.type)) { sums[t.type] += t.amount; counts[t.type]++; }
+            });
+            const summaryParts = [`<span>${rows.length} movimenti</span>`];
+            if (counts.Entrata) summaryParts.push(`<span class="text-emerald-400">Entrate ${formatCurrency(sums.Entrata)}</span>`);
+            if (counts.Uscita) summaryParts.push(`<span class="text-red-400">Uscite ${formatCurrency(sums.Uscita)}</span>`);
+            if (counts.Investito) summaryParts.push(`<span class="text-orange-400">Investito ${formatCurrency(sums.Investito)}</span>`);
+            document.getElementById('db-summary').innerHTML = summaryParts.join('');
+
+            // Disegno a blocchi: prime DB_PAGE righe, le altre con "Mostra altri"
+            const shown = rows.slice(0, dbVisible);
+            document.getElementById('db-full-table').innerHTML = shown.map(t => {
                 const colorClass = t.type === 'Entrata' ? 'text-emerald-400'
                     : t.type === 'Investito' ? 'text-orange-400'
                     : 'text-red-400';
-                const actionsCell = `
-                        <td class="py-3">
-                            <div class="flex items-center justify-center gap-2">
-                                <button onclick="openEditTransactionModal(${t.id})" class="p-1.5 rounded-lg bg-sky-500/10 text-sky-400 hover:bg-sky-500/20"><i data-lucide="pencil" class="w-4 h-4"></i></button>
-                                <button onclick="deleteTransactionConfirm(${t.id})" class="p-1.5 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
-                            </div>
-                        </td>`;
-                dbTable.innerHTML += `
+                return `
                     <tr class="hover:bg-[#21262d]">
                         <td class="py-3 font-semibold ${colorClass}">${t.rawDate}</td>
                         <td class="py-3 font-semibold text-slate-200">${t.category}</td>
                         <td class="py-3 font-bold ${colorClass}">${formatCurrency(t.amount)}</td>
                         <td class="py-3 text-slate-400 text-xs">${t.notes}</td>
-                        ${actionsCell}
+                        <td class="py-3">
+                            <div class="flex items-center justify-center gap-2">
+                                <button onclick="openEditTransactionModal(${t.id})" aria-label="Modifica" class="p-1.5 rounded-lg bg-sky-500/10 text-sky-400 hover:bg-sky-500/20">${ICON_EDIT}</button>
+                                <button onclick="deleteTransactionConfirm(${t.id})" aria-label="Cancella" class="p-1.5 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20">${ICON_TRASH}</button>
+                            </div>
+                        </td>
                     </tr>
                 `;
-            });
+            }).join('');
 
-            lucide.createIcons();
+            const remaining = rows.length - shown.length;
+            const moreBtn = document.getElementById('db-more-btn');
+            moreBtn.classList.toggle('hidden', remaining <= 0);
+            moreBtn.textContent = `Mostra altri ${Math.min(DB_PAGE, remaining)} (${remaining} rimanenti)`;
+        }
+
+        function showMoreDb() {
+            dbVisible += DB_PAGE;
+            renderDatabaseTable();
         }
 
         // ===== MODIFICA / CANCELLAZIONE TRANSAZIONI =====
@@ -1498,7 +1588,7 @@
             document.getElementById('edit-tx-date').value = toDateInputValue(t.date);
             document.getElementById('edit-tx-type').value = t.type;
             document.getElementById('edit-tx-category').value = t.category;
-            document.getElementById('edit-tx-amount').value = t.amount;
+            document.getElementById('edit-tx-amount').value = String(t.amount).replace('.', ',');
             document.getElementById('edit-tx-note').value = t.notes || '';
             document.getElementById('edit-tx-modal').classList.remove('hidden');
         }
@@ -1512,17 +1602,24 @@
             const t = allTransactions.find(tx => tx.id === editingTxId);
             if (!t) return;
 
-            const oldYear = t.date.getFullYear();
+            // Validazione: niente date vuote/non valide, categoria vuota o importi illeggibili (finirebbero nel file)
+            const dm = document.getElementById('edit-tx-date').value.match(/^(\d{4})-(\d{2})-(\d{2})$/); // YYYY-MM-DD
+            const newDate = dm ? new Date(+dm[1], +dm[2] - 1, +dm[3]) : null;
+            if (!newDate || newDate.getMonth() !== +dm[2] - 1) { alert('Inserisci una data valida.'); return; }
 
-            const dateVal = document.getElementById('edit-tx-date').value; // YYYY-MM-DD
-            const [yy, mm, dd] = dateVal.split('-').map(Number);
-            const newDate = new Date(yy, mm - 1, dd);
+            const category = document.getElementById('edit-tx-category').value.trim();
+            if (!category) { alert('Inserisci una categoria.'); return; }
+
+            const amount = parseAmount(document.getElementById('edit-tx-amount').value);
+            if (amount === null) { alert('Importo non valido: usa solo cifre, con virgola o punto per i decimali.'); return; }
+
+            const oldYear = t.date.getFullYear();
 
             t.date = newDate;
             t.rawDate = toItalianDate(newDate);
             t.type = document.getElementById('edit-tx-type').value;
-            t.category = document.getElementById('edit-tx-category').value.trim();
-            t.amount = parseFloat(String(document.getElementById('edit-tx-amount').value).trim().replace(',', '.')) || 0;
+            t.category = category;
+            t.amount = amount;
             t.notes = document.getElementById('edit-tx-note').value.trim();
 
             modifiedYears.add(oldYear);
@@ -1558,9 +1655,10 @@
             document.getElementById('db-save-btn').classList.toggle('hidden', modifiedYears.size === 0);
         }
 
-        // Contenuto del file .txt di un anno (stesso formato di caricamento: una riga JSON per transazione)
+        // Contenuto del file .txt di un anno (stesso formato di caricamento: una riga JSON per transazione).
+        // Le righe non valide trovate all'apertura (vedi rejectedLines) vengono rimesse in fondo identiche, senza perderle.
         function buildYearFileContent(year) {
-            return allTransactions
+            const lines = allTransactions
                 .filter(t => t.date.getFullYear() === year)
                 .sort((a, b) => a.date - b.date)
                 .map(t => JSON.stringify({
@@ -1569,8 +1667,8 @@
                     Categoria: t.category,
                     Importo: t.amount.toString().replace('.', ','),
                     Note: t.notes || ''
-                }))
-                .join('\n');
+                }));
+            return lines.concat(rejectedLines[`${year}.txt`] || []).join('\n');
         }
 
         // Salva gli anni modificati. Su iPhone apre il foglio di condivisione ("Salva in File"):
@@ -1618,45 +1716,59 @@
 
         // ===== FILTRI DATABASE MOVIMENTI =====
 
-        function toggleDbFilter(which) {
-            const dataPanel = document.getElementById('db-filter-data');
-            const catPanel = document.getElementById('db-filter-categoria');
+        const DB_PANELS = { data: 'db-filter-data', categoria: 'db-filter-categoria', tipo: 'db-filter-tipo' };
 
-            if (which === 'data') {
-                catPanel.classList.add('hidden');
-                dataPanel.classList.toggle('hidden');
-            } else if (which === 'categoria') {
-                dataPanel.classList.add('hidden');
-                populateCategorySelect();
-                catPanel.classList.toggle('hidden');
-            }
+        function toggleDbFilter(which) {
+            Object.keys(DB_PANELS).forEach(k => { if (k !== which) document.getElementById(DB_PANELS[k]).classList.add('hidden'); });
+            if (which === 'categoria') populateCategorySelect();
+            if (which === 'tipo') populateTypeYearSelects();
+            document.getElementById(DB_PANELS[which]).classList.toggle('hidden');
         }
 
         function populateCategorySelect() {
             const select = document.getElementById('db-category-select');
-            const cats = Array.from(new Set([...categoriesList, ...allTransactions.map(t => t.category)]))
+            const cats = Array.from(new Set(allTransactions.map(t => t.category)))
                 .filter(Boolean)
                 .sort((a, b) => a.localeCompare(b));
             select.innerHTML = `<option value="">Tutte le categorie</option>` +
                 cats.map(c => `<option value="${c}" ${dbFilters.category === c ? 'selected' : ''}>${c}</option>`).join('');
         }
 
+        function populateTypeYearSelects() {
+            document.getElementById('db-type-select').value = dbFilters.type || '';
+            const years = Array.from(new Set(allTransactions.map(t => t.date.getFullYear().toString()))).sort((a, b) => b - a);
+            document.getElementById('db-year-select').innerHTML = `<option value="">Tutti gli anni</option>` +
+                years.map(y => `<option value="${y}" ${dbFilters.year === y ? 'selected' : ''}>${y}</option>`).join('');
+        }
+
         function isAnyDbFilterActive() {
-            return !!(dbFilters.dateFrom || dbFilters.dateTo || dbFilters.category || dbFilters.noteQuery);
+            return !!(dbFilters.dateFrom || dbFilters.dateTo || dbFilters.category || dbFilters.type || dbFilters.year || dbFilters.noteQuery);
         }
 
         function updateResetButtonVisibility() {
             document.getElementById('db-reset-btn').classList.toggle('hidden', !isAnyDbFilterActive());
         }
 
+        // Ogni cambio di filtro riparte dalla prima pagina di risultati
+        function refreshDatabaseFromFilters() {
+            dbVisible = DB_PAGE;
+            updateResetButtonVisibility();
+            renderDatabaseTable();
+        }
+
         function applyDbDateFilter() {
             const fromVal = document.getElementById('db-date-from').value;
             const toVal = document.getElementById('db-date-to').value;
-            dbFilters.dateFrom = fromVal ? new Date(fromVal + 'T00:00:00') : null;
-            dbFilters.dateTo = toVal ? new Date(toVal + 'T23:59:59') : null;
+            const from = fromVal ? new Date(fromVal + 'T00:00:00') : null;
+            const to = toVal ? new Date(toVal + 'T23:59:59') : null;
+            if (from && to && from > to) {
+                alert('La data "Da" è successiva alla data "A": correggi l\'intervallo.');
+                return;
+            }
+            dbFilters.dateFrom = from;
+            dbFilters.dateTo = to;
             document.getElementById('db-filter-data').classList.add('hidden');
-            updateResetButtonVisibility();
-            renderDatabaseTable();
+            refreshDatabaseFromFilters();
         }
 
         function setDbSort(order) {
@@ -1673,27 +1785,39 @@
             const val = document.getElementById('db-category-select').value;
             dbFilters.category = val || null;
             document.getElementById('db-filter-categoria').classList.add('hidden');
-            updateResetButtonVisibility();
-            renderDatabaseTable();
+            refreshDatabaseFromFilters();
+        }
+
+        function applyDbTypeYearFilter() {
+            dbFilters.type = document.getElementById('db-type-select').value || null;
+            dbFilters.year = document.getElementById('db-year-select').value || null;
+            document.getElementById('db-filter-tipo').classList.add('hidden');
+            refreshDatabaseFromFilters();
         }
 
         function applyDbNoteFilter(val) {
             dbFilters.noteQuery = val;
-            updateResetButtonVisibility();
-            renderDatabaseTable();
+            refreshDatabaseFromFilters();
+        }
+
+        // Ricerca note con piccola attesa: il Database non si ridisegna a ogni singolo tasto
+        function applyDbNoteFilterDebounced(val) {
+            clearTimeout(dbNoteTimer);
+            dbNoteTimer = setTimeout(() => applyDbNoteFilter(val), 200);
         }
 
         function resetDbFilters() {
-            dbFilters = { dateFrom: null, dateTo: null, sortOrder: 'desc', category: null, noteQuery: '' };
+            clearTimeout(dbNoteTimer);
+            dbFilters = emptyDbFilters();
             document.getElementById('db-date-from').value = '';
             document.getElementById('db-date-to').value = '';
             document.getElementById('db-note-search').value = '';
             document.getElementById('db-category-select').value = '';
-            document.getElementById('db-filter-data').classList.add('hidden');
-            document.getElementById('db-filter-categoria').classList.add('hidden');
+            document.getElementById('db-type-select').value = '';
+            document.getElementById('db-year-select').value = '';
+            Object.keys(DB_PANELS).forEach(k => document.getElementById(DB_PANELS[k]).classList.add('hidden'));
             setDbSort('desc');
-            updateResetButtonVisibility();
-            renderDatabaseTable();
+            refreshDatabaseFromFilters();
         }
 
         function toggleSidebar(show) {
@@ -1713,53 +1837,70 @@
             if (view === 'dashboard' || view === 'riepilogo' || view === 'investimenti') revealView(view);
         }
 
+        // Stili dei due pulsanti-scheda (attivo / non attivo), uguali in Dashboard e Riepilogo
+        const BTN_ON = 'flex-1 py-2.5 rounded-xl text-xs font-extrabold bg-sky-500 text-white transition-all';
+        const BTN_OFF = 'flex-1 py-2.5 rounded-xl text-xs font-extrabold bg-[#161b22] text-slate-400 border border-[#30363d] transition-all';
+
         function switchSubOption(opt) {
             currentSubOption = opt;
-            document.getElementById('btn-sub-totali').className = opt === 'TOTALI' ? 'flex-1 py-2.5 rounded-xl text-xs font-extrabold bg-sky-500 text-white transition-all' : 'flex-1 py-2.5 rounded-xl text-xs font-extrabold bg-[#161b22] text-slate-400 border border-[#30363d] transition-all';
-            document.getElementById('btn-sub-categoria').className = opt === 'CATEGORIA' ? 'flex-1 py-2.5 rounded-xl text-xs font-extrabold bg-sky-500 text-white transition-all' : 'flex-1 py-2.5 rounded-xl text-xs font-extrabold bg-[#161b22] text-slate-400 border border-[#30363d] transition-all';
-            
+            document.getElementById('btn-sub-totali').className = opt === 'TOTALI' ? BTN_ON : BTN_OFF;
+            document.getElementById('btn-sub-categoria').className = opt === 'CATEGORIA' ? BTN_ON : BTN_OFF;
+
             document.getElementById('sub-option-totali-view').classList.toggle('hidden', opt !== 'TOTALI');
             document.getElementById('sub-option-categoria-view').classList.toggle('hidden', opt !== 'CATEGORIA');
             document.getElementById('total-count-badge').classList.toggle('hidden', opt !== 'TOTALI');
         }
 
         // Stesso toggle, applicato al widget del Riepilogo Annuale (RIEPILOGO / CATEGORIA)
-        let currentRiepilogoSubOption = 'RIEPILOGO';
         function switchRiepilogoSubOption(opt) {
-            currentRiepilogoSubOption = opt;
-            document.getElementById('btn-riep-sub-riepilogo').className = opt === 'RIEPILOGO' ? 'flex-1 py-2.5 rounded-xl text-xs font-extrabold bg-sky-500 text-white transition-all' : 'flex-1 py-2.5 rounded-xl text-xs font-extrabold bg-[#161b22] text-slate-400 border border-[#30363d] transition-all';
-            document.getElementById('btn-riep-sub-categoria').className = opt === 'CATEGORIA' ? 'flex-1 py-2.5 rounded-xl text-xs font-extrabold bg-sky-500 text-white transition-all' : 'flex-1 py-2.5 rounded-xl text-xs font-extrabold bg-[#161b22] text-slate-400 border border-[#30363d] transition-all';
+            document.getElementById('btn-riep-sub-riepilogo').className = opt === 'RIEPILOGO' ? BTN_ON : BTN_OFF;
+            document.getElementById('btn-riep-sub-categoria').className = opt === 'CATEGORIA' ? BTN_ON : BTN_OFF;
 
             document.getElementById('riep-sub-riepilogo-view').classList.toggle('hidden', opt !== 'RIEPILOGO');
             document.getElementById('riep-sub-categoria-view').classList.toggle('hidden', opt !== 'CATEGORIA');
             quickIn(document.getElementById(opt === 'RIEPILOGO' ? 'riep-sub-riepilogo-view' : 'riep-sub-categoria-view'));
         }
 
-        // SWIPE ADATTATO AI NUOVI TASTI INVERTITI
-        function setupSwipeGestures() {
-            const container = document.getElementById('swipe-container');
-            let touchStartX = 0;
-            let touchEndX = 0;
+        // Swipe orizzontale su un elemento. Conta solo se il gesto è davvero orizzontale (non uno scroll in verticale),
+        // se non parte da un contenuto che scorre in orizzontale (tabella più larga dello schermo) e, se richiesto, non dal grafico.
+        function attachSwipe(el, onLeft, onRight, ignoreCanvas) {
+            let sx = 0, sy = 0, tracking = false;
 
-            container.addEventListener('touchstart', (e) => {
-                touchStartX = e.changedTouches[0].screenX;
-            }, { passive: true });
-
-            container.addEventListener('touchend', (e) => {
-                touchEndX = e.changedTouches[0].screenX;
-                handleSwipe();
-            }, { passive: true });
-
-            function handleSwipe() {
-                const diff = touchStartX - touchEndX;
-                if (Math.abs(diff) > 40) {
-                    if (diff > 0 && currentSubOption === 'TOTALI') {
-                        switchSubOption('CATEGORIA'); // Swipe a sinistra -> passa a Categoria
-                    } else if (diff < 0 && currentSubOption === 'CATEGORIA') {
-                        switchSubOption('TOTALI'); // Swipe a destra -> passa a Totali
-                    }
+            el.addEventListener('touchstart', (e) => {
+                tracking = e.touches.length === 1;
+                if (!tracking) return;
+                sx = e.touches[0].clientX;
+                sy = e.touches[0].clientY;
+                if (ignoreCanvas && e.target.tagName === 'CANVAS') { tracking = false; return; }
+                for (let n = e.target; n && n !== el; n = n.parentElement) {
+                    if (n.scrollWidth > n.clientWidth + 1 && /(auto|scroll)/.test(getComputedStyle(n).overflowX)) { tracking = false; return; }
                 }
-            }
+            }, { passive: true });
+
+            el.addEventListener('touchend', (e) => {
+                if (!tracking) return;
+                tracking = false;
+                const t = e.changedTouches[0];
+                const dx = sx - t.clientX;
+                const dy = sy - t.clientY;
+                if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+                if (dx > 0) onLeft(); else onRight();
+            }, { passive: true });
+
+            el.addEventListener('touchcancel', () => { tracking = false; }, { passive: true });
+        }
+
+        function setupSwipeGestures() {
+            // Dashboard: swipe a sinistra -> Categoria, a destra -> Totali
+            attachSwipe(document.getElementById('swipe-container'),
+                () => { if (currentSubOption === 'TOTALI') switchSubOption('CATEGORIA'); },
+                () => { if (currentSubOption === 'CATEGORIA') switchSubOption('TOTALI'); });
+
+            // Investimenti: swipe a sinistra -> fondo successivo, a destra -> precedente
+            attachSwipe(document.getElementById('fund-swipe-container'),
+                () => changeFund(1),
+                () => changeFund(-1),
+                true);
         }
 
         // Registrazione Service Worker per funzionamento offline e installazione PWA
