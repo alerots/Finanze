@@ -867,7 +867,8 @@
         const FUND_COLORS = ['#38bdf8', '#a855f7', '#eab308', '#f85149', '#22c55e', '#ec4899', '#06b6d4', '#f97316', '#8b5cf6', '#84cc16'];
 
         // Fondi divisi in "attuali" (hanno una registrazione nel mese più recente di tutto il file)
-        // e "venduti" (ultima registrazione in un mese precedente). Ogni gruppo va dal più recente al più vecchio.
+        // e "venduti" (ultima registrazione in un mese precedente).
+        // Attuali: dalla cifra investita (Totale) più grande alla più piccola. Venduti: dal più recente in poi.
         function getFundGroups() {
             const monthKey = (d) => d.getFullYear() * 12 + d.getMonth();
             const lastDateByFund = {};
@@ -879,8 +880,9 @@
 
             const latestMonth = Math.max(...funds.map(f => monthKey(lastDateByFund[f])));
             const byRecent = (a, b) => (lastDateByFund[b] - lastDateByFund[a]) || a.localeCompare(b);
+            const byAmount = (a, b) => (getLatestForFund(b).totale - getLatestForFund(a).totale) || a.localeCompare(b);
             return {
-                current: funds.filter(f => monthKey(lastDateByFund[f]) === latestMonth).sort(byRecent),
+                current: funds.filter(f => monthKey(lastDateByFund[f]) === latestMonth).sort(byAmount),
                 sold: funds.filter(f => monthKey(lastDateByFund[f]) !== latestMonth).sort(byRecent)
             };
         }
@@ -1220,7 +1222,7 @@
                         </span>
                     </td>
                     <td colspan="2" class="bg-[#0d1117] rounded-r-xl py-2.5 px-2 text-right">
-                        <span class="mr-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">${monthNames[last.date.getMonth()].slice(0, 3)}</span><span class="text-sm font-black ${pctColor}">${pctLabel(last.rendimentoPct)}</span>
+                        <span class="text-sm font-black ${pctColor}">${pctLabel(last.rendimentoPct)}</span>
                     </td>
                 </tr>`;
 
