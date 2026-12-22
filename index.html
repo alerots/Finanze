@@ -72,7 +72,7 @@
         .rv-hold { opacity: 0; }
         .rv { animation: rvIn .65s cubic-bezier(.22,1,.36,1) backwards; animation-delay: calc(var(--i, 0) * 90ms); }
         @keyframes rvIn { from { opacity: 0; transform: translateY(18px); } }
-        @media (prefers-reduced-motion: reduce) { .rv { animation: none !important; } }
+        @media (prefers-reduced-motion: reduce) { .rv, .mp-card { animation: none !important; } }
 
         /* ===== BILANCIO: barre orizzontali animate (Annuale sopra, Mensile sotto) ===== */
         #balance-stack { display: flex; flex-direction: column; gap: 12px; height: 560px; margin-bottom: 16px; }
@@ -130,13 +130,17 @@
         }
 
 
-        /* Riga di intestazione (mesi) del Riepilogo Annuale: resta visibile
-           mentre si scorre in verticale dentro il riquadro della tabella */
         /* Icona di aggiornamento nell'header Investimenti: gira una volta a ogni tocco */
         @keyframes spinOnce { to { transform: rotate(360deg); } }
         .spin-once { animation: spinOnce .6s cubic-bezier(.22,1,.36,1); }
 
-        .riepilogo-th-sticky { position: sticky; top: 0; z-index: 15; }
+        /* Riga di intestazione di una tabella dentro un riquadro scorrevole:
+           resta visibile mentre si scorre in verticale */
+        .th-sticky { position: sticky; top: 0; z-index: 15; }
+
+        /* Popup "movimenti del mese" (Riepilogo Annuale): comparsa morbida */
+        @keyframes mpIn { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+        .mp-card { animation: mpIn .32s cubic-bezier(.22,1,.36,1); }
 
         /* Righe verticali che separano le colonne dei mesi nel Riepilogo Annuale */
         .riepilogo-grid th, .riepilogo-grid td { border-right: 1px solid rgba(48, 54, 61, 0.6); }
@@ -181,6 +185,22 @@
                 <button onclick="closeEditTransactionModal()" class="flex-1 py-3 bg-[#0d1117] border border-[#30363d] text-slate-300 font-bold rounded-2xl text-sm uppercase tracking-wider">Annulla</button>
                 <button onclick="confirmEditTransaction()" class="flex-1 py-3 bg-sky-500 hover:bg-sky-600 text-white font-bold rounded-2xl text-sm uppercase tracking-wider">Salva Modifica</button>
             </div>
+        </div>
+    </div>
+
+    <!-- POPUP MOVIMENTI DEL MESE (Riepilogo Annuale): sola lettura -->
+    <div id="month-popup" class="hidden fixed inset-0 z-50 bg-[#0d1117]/95 backdrop-blur-md flex items-center justify-center px-4"
+         style="padding-top: max(1rem, env(safe-area-inset-top)); padding-bottom: max(1rem, env(safe-area-inset-bottom));"
+         onclick="if (event.target === this) closeMonthPopup()">
+        <div class="mp-card w-full max-w-md max-h-full flex flex-col bg-[#161b22] border border-[#30363d] rounded-3xl shadow-2xl overflow-hidden">
+            <div class="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
+                <h2 id="month-popup-title" class="text-xl font-black text-white">-</h2>
+                <button onclick="closeMonthPopup()" aria-label="Chiudi" class="p-2 rounded-xl bg-[#0d1117] border border-[#30363d] text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div id="month-popup-summary" class="grid grid-cols-3 gap-2 px-4 pb-3"></div>
+            <div id="month-popup-body" class="flex-1 min-h-0 overflow-y-auto px-4 pb-4 border-t border-[#30363d]/60" style="overscroll-behavior: contain;"></div>
         </div>
     </div>
 
@@ -598,13 +618,21 @@
                 <div id="invest-ring-legend" class="flex flex-wrap justify-center gap-x-4 gap-y-1.5 pt-1 text-xs font-semibold"></div>
             </div>
 
-            <!-- DETTAGLIO FONDO (swipe orizzontale per cambiare fondo) -->
+            <!-- DETTAGLIO FONDO (frecce per cambiare fondo) -->
             <div class="bg-[#161b22] border border-[#30363d] rounded-3xl p-5 space-y-4 shadow-xl" id="fund-swipe-container">
                 <div class="flex items-center justify-between gap-2">
                     <button onclick="changeFund(-1)" class="p-2 rounded-xl bg-[#0d1117] border border-[#30363d] text-slate-400 hover:text-white"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
                     <div class="flex-1 text-center">
-                        <div id="fund-name" class="text-lg font-black text-sky-400">-</div>
-                        <div id="fund-latest-pct" class="text-sm font-extrabold">-</div>
+                        <div class="flex items-center justify-center gap-2">
+                            <div id="fund-name" class="text-lg font-black text-sky-400">-</div>
+                            <span id="fund-sold-badge" class="hidden px-2 py-0.5 rounded-full bg-slate-500/15 border border-slate-500/30 text-slate-400 text-[10px] font-extrabold uppercase tracking-wider">Venduto</span>
+                        </div>
+                        <div class="flex items-center justify-center gap-2 min-h-[28px]">
+                            <span id="fund-latest-pct" class="text-sm font-extrabold">-</span>
+                            <button onclick="resetFundZoom()" id="fund-zoom-reset" class="hidden px-3 py-1 bg-red-500/10 border border-red-500/40 text-red-400 rounded-xl text-[11px] font-extrabold uppercase tracking-wider flex items-center justify-center gap-1">
+                                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset
+                            </button>
+                        </div>
                     </div>
                     <button onclick="changeFund(1)" class="p-2 rounded-xl bg-[#0d1117] border border-[#30363d] text-slate-400 hover:text-white"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
                 </div>
@@ -614,14 +642,26 @@
                     <canvas id="fundLineChart"></canvas>
                 </div>
 
+                <!-- Zoom del grafico: periodo visibile + tasti - / + (il grafico si sposta anche trascinandolo) -->
+                <div class="flex items-center justify-between gap-2">
+                    <div class="leading-tight min-w-0">
+                        <div id="fund-zoom-range" class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Tutto lo storico</div>
+                        <div id="fund-zoom-hint" class="hidden text-[10px] text-slate-600">Trascina il grafico per spostarti nel tempo</div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button onclick="zoomFund(-1)" id="fund-zoom-out" aria-label="Zoom indietro" class="p-2 rounded-xl bg-[#0d1117] border border-[#30363d] text-slate-300 hover:text-white disabled:opacity-30 disabled:pointer-events-none"><i data-lucide="zoom-out" class="w-5 h-5"></i></button>
+                        <button onclick="zoomFund(1)" id="fund-zoom-in" aria-label="Zoom avanti" class="p-2 rounded-xl bg-[#0d1117] border border-[#30363d] text-slate-300 hover:text-white disabled:opacity-30 disabled:pointer-events-none"><i data-lucide="zoom-in" class="w-5 h-5"></i></button>
+                    </div>
+                </div>
+
                 <div class="overflow-auto max-h-[45vh] rounded-2xl">
                     <table class="w-full text-center text-sm border-collapse table-fixed">
                         <thead>
                             <tr class="text-slate-400 text-xs uppercase tracking-wider">
-                                <th class="riepilogo-th-sticky bg-[#161b22] py-2 px-1 text-left w-12">Data</th>
-                                <th class="riepilogo-th-sticky bg-[#161b22] py-2 px-1">Totale €</th>
-                                <th class="riepilogo-th-sticky bg-[#161b22] py-2 px-1">Rendimento €</th>
-                                <th class="riepilogo-th-sticky bg-[#161b22] py-2 px-1">Rendimento %</th>
+                                <th class="th-sticky bg-[#161b22] py-2 px-1 text-left w-12">Data</th>
+                                <th class="th-sticky bg-[#161b22] py-2 px-1">Totale €</th>
+                                <th class="th-sticky bg-[#161b22] py-2 px-1">Rendimento €</th>
+                                <th class="th-sticky bg-[#161b22] py-2 px-1">Rendimento %</th>
                             </tr>
                         </thead>
                         <tbody id="fund-tx-table" class="divide-y divide-[#30363d]/50 font-medium"></tbody>
@@ -653,7 +693,12 @@
         // Investimenti: transazioni caricate da Investimenti.txt (formato separato dalle spese)
         let investmentTransactions = [];
         let currentFundIndex = 0;
-        let investMode = 'attuali'; // 'attuali' = fondi del mese più recente, 'storico' = tutti i fondi
+        let investMode = 'attuali'; // 'attuali' = fondi del mese più recente, 'storico' = attuali + venduti
+
+        // Zoom del grafico del fondo: finestra visibile espressa in indici dei punti (0 = primo mese)
+        const FUND_MIN_SPAN = 3; // al massimo ci si avvicina a 4 punti visibili
+        let fundTxsAsc = [];     // registrazioni del fondo mostrato, dalla più vecchia alla più recente
+        let fundView = { min: 0, max: 0 };
 
         // Gestione modifica/cancellazione transazioni dal Database
         let txIdCounter = 1;
@@ -661,6 +706,11 @@
         let editingTxId = null;
 
         const monthNames = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"];
+
+        // Testo dei file dell'utente (categorie, note) reso sicuro prima di finire in innerHTML
+        function esc(str) {
+            return String(str ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
 
         // Formattazione valuta unica per tutto il progetto: es. 123,4€
         function formatCurrency(amount) {
@@ -684,6 +734,8 @@
             document.getElementById('select-year-riepilogo').value = currentRiepilogoYear;
             setupSwipeGestures();
             setupEdgeSwipe();
+            setupFundChartGestures();
+            document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMonthPopup(); });
 
             // Frase di benvenuto: interamente modificabile e salvata su questo telefono
             document.getElementById('greeting-input').value = loadGreeting();
@@ -735,7 +787,6 @@
                 allTransactions = [];
                 investmentTransactions = [];
                 txIdCounter = 1;
-                let investIdCounter = 1;
 
                 results.filter(r => r !== null).forEach(res => {
                     const isInvestFile = /investimenti/i.test(res.fileName);
@@ -751,9 +802,7 @@
                             if (isInvestFile) {
                                 if (!item.Fondo) return; // riga senza fondo, non ricostruibile
                                 investmentTransactions.push({
-                                    id: investIdCounter++,
                                     date: parsedDate,
-                                    rawDate: item.Data,
                                     fund: item.Fondo,
                                     totale: parseFloat(String(item.Totale).trim().replace(',', '.')) || 0,
                                     rendimentoPct: parseFloat(String(item['Rendimento%']).trim().replace(',', '.')) || 0,
@@ -777,7 +826,6 @@
                     });
                 });
 
-                // Le categorie si ricavano direttamente dalle transazioni caricate
                 modifiedYears.clear();
                 updateSaveButtonVisibility();
 
@@ -818,21 +866,30 @@
 
         const FUND_COLORS = ['#38bdf8', '#a855f7', '#eab308', '#f85149', '#22c55e', '#ec4899', '#06b6d4', '#f97316', '#8b5cf6', '#84cc16'];
 
-        // Elenco fondi ordinati dal più aggiornato (data ultima transazione) al più vecchio.
-        // Modalità "attuali": solo i fondi con una registrazione nel mese più recente;
-        // modalità "storico": tutti i fondi presenti nel file.
-        function getFundsList() {
+        // Fondi divisi in "attuali" (hanno una registrazione nel mese più recente di tutto il file)
+        // e "venduti" (ultima registrazione in un mese precedente). Ogni gruppo va dal più recente al più vecchio.
+        function getFundGroups() {
             const monthKey = (d) => d.getFullYear() * 12 + d.getMonth();
             const lastDateByFund = {};
             investmentTransactions.forEach(t => {
                 if (!lastDateByFund[t.fund] || t.date > lastDateByFund[t.fund]) lastDateByFund[t.fund] = t.date;
             });
-            let funds = Object.keys(lastDateByFund);
-            if (investMode === 'attuali' && funds.length) {
-                const latestMonth = Math.max(...funds.map(f => monthKey(lastDateByFund[f])));
-                funds = funds.filter(f => monthKey(lastDateByFund[f]) === latestMonth);
-            }
-            return funds.sort((a, b) => lastDateByFund[b] - lastDateByFund[a]);
+            const funds = Object.keys(lastDateByFund);
+            if (funds.length === 0) return { current: [], sold: [] };
+
+            const latestMonth = Math.max(...funds.map(f => monthKey(lastDateByFund[f])));
+            const byRecent = (a, b) => (lastDateByFund[b] - lastDateByFund[a]) || a.localeCompare(b);
+            return {
+                current: funds.filter(f => monthKey(lastDateByFund[f]) === latestMonth).sort(byRecent),
+                sold: funds.filter(f => monthKey(lastDateByFund[f]) !== latestMonth).sort(byRecent)
+            };
+        }
+
+        // Modalità "attuali": solo i fondi attuali.
+        // Modalità "storico": prima gli attuali, poi i venduti dal più recente in poi.
+        function getFundsList() {
+            const { current, sold } = getFundGroups();
+            return investMode === 'attuali' ? current : current.concat(sold);
         }
 
         // Tocco sulla parte alta: cambia modalità (attuali <-> storico) e ricarica tutta la vista
@@ -865,7 +922,8 @@
         function renderInvestRingChart(funds) {
             let totalPrincipal = 0; // somma della colonna "Totale" (valore attuale) di ogni fondo, l'ultimo dato disponibile
             let totalGain = 0;
-            const fundData = []; // { fund, principal, gain, color }
+            const soldFunds = getFundGroups().sold;
+            const fundData = []; // { fund, principal, gain, color, sold }
 
             funds.forEach((fund, i) => {
                 const latest = getLatestForFund(fund);
@@ -873,7 +931,7 @@
                 const principal = latest.totale; // valore "Totale" del fondo così com'è nel file, identico alla tabella sottostante
                 totalPrincipal += principal;
                 totalGain += gain;
-                fundData.push({ fund, principal, gain, color: FUND_COLORS[i % FUND_COLORS.length] });
+                fundData.push({ fund, principal, gain, color: FUND_COLORS[i % FUND_COLORS.length], sold: soldFunds.includes(fund) });
             });
 
             const colors = fundData.map(f => f.color);
@@ -928,7 +986,7 @@
             const legend = document.getElementById('invest-ring-legend');
             let legendHtml = '';
             fundData.forEach(f => {
-                legendHtml += `<span class="flex items-center gap-1.5 text-slate-300"><span class="w-2.5 h-2.5 rounded-full" style="background:${f.color}"></span> ${f.fund}: ${formatCurrency(f.principal)} <span class="${f.gain >= 0 ? 'text-emerald-400' : 'text-red-400'}">(${formatCurrency(f.gain)})</span></span>`;
+                legendHtml += `<span class="flex items-center gap-1.5 text-slate-300 ${f.sold ? 'opacity-70' : ''}"><span class="w-2.5 h-2.5 rounded-full" style="background:${f.color}"></span> ${esc(f.fund)}${f.sold ? ' <span class="text-slate-500">(venduto)</span>' : ''}: ${formatCurrency(f.principal)} <span class="${f.gain >= 0 ? 'text-emerald-400' : 'text-red-400'}">(${formatCurrency(f.gain)})</span></span>`;
             });
             legend.innerHTML = legendHtml;
         }
@@ -945,6 +1003,9 @@
             }
         }
 
+        const monthYearLabel = (d) => `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getFullYear()).slice(-2)}`;
+        const pctLabel = (v) => `${v.toFixed(2).replace('.', ',')}%`;
+
         function renderFundDetail(funds) {
             const fund = funds[currentFundIndex];
             const txs = investmentTransactions.filter(t => t.fund === fund).slice().sort((a, b) => a.date - b.date); // ascendente per il grafico
@@ -952,8 +1013,9 @@
             const latest = txs[txs.length - 1];
 
             document.getElementById('fund-name').innerText = fund;
+            document.getElementById('fund-sold-badge').classList.toggle('hidden', !getFundGroups().sold.includes(fund));
             const pctEl = document.getElementById('fund-latest-pct');
-            pctEl.innerText = `${latest.rendimentoPct.toFixed(2).replace('.', ',')}%`;
+            pctEl.innerText = pctLabel(latest.rendimentoPct);
             pctEl.className = 'text-sm font-extrabold ' + (latest.rendimentoPct >= 0 ? 'text-emerald-400' : 'text-red-400');
 
             // Puntini di posizione (come un carosello)
@@ -962,14 +1024,18 @@
                 `<span class="w-2 h-2 rounded-full ${i === currentFundIndex ? 'bg-sky-400' : 'bg-[#30363d]'}"></span>`
             ).join('');
 
-            // Grafico a doppio asse: Totale € (blu, asse sinistro) + Rendimento % (viola, asse destro)
+            // Grafico a doppio asse: Totale € (blu, asse sinistro) + Rendimento % (viola, asse destro).
+            // Si parte sempre con tutto lo storico visibile (zoom di default)
+            fundTxsAsc = txs;
+            fundView = { min: 0, max: txs.length - 1 };
+
             const ctx = document.getElementById('fundLineChart').getContext('2d');
             if (investChartInstance) investChartInstance.destroy();
 
             investChartInstance = new Chart(ctx, {
                 type: 'line',
                 data: {
-                    labels: txs.map(t => `${String(t.date.getMonth() + 1).padStart(2, '0')}/${String(t.date.getFullYear()).slice(-2)}`),
+                    labels: txs.map(t => monthYearLabel(t.date)),
                     datasets: [
                         {
                             label: 'Totale investito (€)',
@@ -995,6 +1061,7 @@
                     responsive: true,
                     maintainAspectRatio: false,
                     interaction: { mode: 'index', intersect: false },
+                    layout: { padding: { left: 6, right: 6 } },
                     plugins: {
                         legend: {
                             display: true,
@@ -1004,23 +1071,183 @@
                     },
                     scales: {
                         x: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { display: false } },
-                        y: { display: false },
-                        y1: { display: false }
+                        // Gli assi y si adattano ai soli punti visibili quando si zooma
+                        y: { display: false, grace: '8%' },
+                        y1: { display: false, grace: '8%' }
                     }
                 }
             });
 
-            // Tabella transazioni del fondo, più recente in alto
-            const tbody = document.getElementById('fund-tx-table');
-            const rowsDesc = txs.slice().sort((a, b) => b.date - a.date);
-            tbody.innerHTML = rowsDesc.map(t => `
-                <tr class="hover:bg-[#21262d]">
-                    <td class="py-2.5 px-1 text-left text-slate-400">${String(t.date.getMonth() + 1).padStart(2, '0')}/${String(t.date.getFullYear()).slice(-2)}</td>
+            updateFundZoomUI();
+            renderFundTable(txs);
+        }
+
+        // ----- Zoom e spostamento del grafico del fondo -----
+
+        // Finestra visibile in indici interi, sempre dentro i dati e larga almeno FUND_MIN_SPAN
+        function getFundWindow() {
+            const full = Math.max(fundTxsAsc.length - 1, 0);
+            const minSpan = Math.min(FUND_MIN_SPAN, full);
+            let i0 = Math.round(fundView.min), i1 = Math.round(fundView.max);
+            if (i1 - i0 < minSpan) { i1 = Math.min(i0 + minSpan, full); i0 = i1 - minSpan; }
+            return { i0, i1, full, minSpan, zoomed: i0 > 0 || i1 < full };
+        }
+
+        // Aggiorna tasto Reset (visibile solo se si è zoomati), tasti +/- e testo del periodo visibile
+        function updateFundZoomUI() {
+            const { i0, i1, minSpan, zoomed } = getFundWindow();
+            document.getElementById('fund-zoom-reset').classList.toggle('hidden', !zoomed);
+            document.getElementById('fund-zoom-out').disabled = !zoomed;
+            document.getElementById('fund-zoom-in').disabled = (i1 - i0) <= minSpan;
+            document.getElementById('fund-zoom-hint').classList.toggle('hidden', !zoomed);
+            document.getElementById('fund-zoom-range').innerText = zoomed
+                ? `${monthYearLabel(fundTxsAsc[i0].date)} – ${monthYearLabel(fundTxsAsc[i1].date)}`
+                : 'Tutto lo storico';
+        }
+
+        // Imposta la finestra visibile (valori anche decimali durante i gesti) e ridisegna il grafico
+        function setFundView(min, max) {
+            const full = Math.max(fundTxsAsc.length - 1, 0);
+            const minSpan = Math.min(FUND_MIN_SPAN, full);
+            const span = Math.min(Math.max(max - min, minSpan), full);
+            const start = Math.min(Math.max(min, 0), full - span);
+            fundView = { min: start, max: start + span };
+
+            if (investChartInstance) {
+                const { i0, i1, zoomed } = getFundWindow();
+                const xScale = investChartInstance.options.scales.x;
+                xScale.min = zoomed ? i0 : undefined;
+                xScale.max = zoomed ? i1 : undefined;
+                investChartInstance.update('none');
+            }
+            updateFundZoomUI();
+        }
+
+        // direction > 0: zoom avanti (meno mesi visibili), < 0: zoom indietro. Si zooma attorno al centro visibile
+        function zoomFund(direction) {
+            const span = fundView.max - fundView.min;
+            const center = (fundView.min + fundView.max) / 2;
+            const newSpan = direction > 0 ? Math.min(span * 0.6, span - 1) : Math.max(span / 0.6, span + 1);
+            setFundView(center - newSpan / 2, center + newSpan / 2);
+        }
+
+        function resetFundZoom() {
+            setFundView(0, Math.max(fundTxsAsc.length - 1, 0));
+        }
+
+        // Trascinamento (1 dito/mouse) per spostarsi nel tempo e pizzico (2 dita) per zoomare.
+        // touch-action: pan-y lascia al browser solo lo scroll verticale della pagina
+        function setupFundChartGestures() {
+            const canvas = document.getElementById('fundLineChart');
+            const pointers = new Map(); // pointerId -> clientX
+            let base = null;            // stato al momento in cui il gesto è iniziato (o cambiato numero di dita)
+            canvas.style.touchAction = 'pan-y';
+
+            const snapshot = () => {
+                const xs = Array.from(pointers.values());
+                base = {
+                    min: fundView.min, max: fundView.max,
+                    x: xs[0],
+                    dist: xs.length > 1 ? Math.abs(xs[0] - xs[1]) : 0,
+                    mid: xs.length > 1 ? (xs[0] + xs[1]) / 2 : xs[0]
+                };
+            };
+            const release = (e) => {
+                if (!pointers.delete(e.pointerId)) return;
+                if (pointers.size) snapshot(); else base = null;
+            };
+
+            canvas.addEventListener('pointerdown', (e) => {
+                if (!investChartInstance || pointers.size >= 2) return;
+                pointers.set(e.pointerId, e.clientX);
+                try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* puntatore non più attivo: il gesto prosegue comunque */ }
+                snapshot();
+            });
+
+            canvas.addEventListener('pointermove', (e) => {
+                if (!base || !pointers.has(e.pointerId)) return;
+                pointers.set(e.pointerId, e.clientX);
+                const area = investChartInstance && investChartInstance.chartArea;
+                if (!area) return;
+
+                const width = area.right - area.left;
+                const left = canvas.getBoundingClientRect().left + area.left;
+                const span = base.max - base.min;
+                const xs = Array.from(pointers.values());
+
+                if (xs.length === 2 && base.dist > 10) {
+                    const frac = (x) => Math.min(Math.max((x - left) / width, 0), 1);
+                    const newSpan = span * base.dist / Math.max(Math.abs(xs[0] - xs[1]), 1);
+                    const focus = base.min + frac(base.mid) * span;           // punto del grafico sotto le dita all'inizio
+                    const newMin = focus - frac((xs[0] + xs[1]) / 2) * newSpan;
+                    setFundView(newMin, newMin + newSpan);
+                } else if (xs.length === 1) {
+                    const shift = -(xs[0] - base.x) / width * span;
+                    setFundView(base.min + shift, base.max + shift);
+                }
+            });
+
+            canvas.addEventListener('pointerup', release);
+            canvas.addEventListener('pointercancel', release);
+        }
+
+        // ----- Tabella del fondo, divisa per anno -----
+        // Ogni anno ha una riga con freccia (apre/chiude) e, a fianco, come si è chiuso
+        // l'ultimo mese registrato di quell'anno. All'apertura è espanso solo l'anno dell'ultima registrazione.
+        const CHEVRON_SVG = '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+
+        function renderFundTable(txsAsc) {
+            const byYear = new Map(); // anno -> registrazioni, dalla più recente
+            txsAsc.slice().reverse().forEach(t => {
+                const y = t.date.getFullYear();
+                if (!byYear.has(y)) byYear.set(y, []);
+                byYear.get(y).push(t);
+            });
+            const years = Array.from(byYear.keys()); // già dal più recente
+            const openYear = years[0];
+
+            document.getElementById('fund-tx-table').innerHTML = years.map(y => {
+                const rows = byYear.get(y);
+                const last = rows[0]; // la registrazione più recente dell'anno
+                const open = y === openYear;
+                const pctColor = last.rendimentoPct >= 0 ? 'text-emerald-400' : 'text-red-400';
+
+                const head = `
+                <tr data-head="${y}" aria-expanded="${open}" onclick="toggleFundYear(${y})" class="cursor-pointer select-none">
+                    <td colspan="2" class="bg-[#0d1117] rounded-l-xl py-2.5 px-2 text-left">
+                        <span class="inline-flex items-center gap-2 text-sm font-black text-slate-200">
+                            <span class="fund-chev-wrap text-sky-400 inline-flex" style="transform: rotate(${open ? 180 : 0}deg); transition: transform .2s;">${CHEVRON_SVG}</span>${y}
+                        </span>
+                    </td>
+                    <td colspan="2" class="bg-[#0d1117] rounded-r-xl py-2.5 px-2 text-right">
+                        <span class="mr-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">${monthNames[last.date.getMonth()].slice(0, 3)}</span><span class="text-sm font-black ${pctColor}">${pctLabel(last.rendimentoPct)}</span>
+                    </td>
+                </tr>`;
+
+                const body = rows.map(t => `
+                <tr data-year="${y}" class="hover:bg-[#21262d] ${open ? '' : 'hidden'}">
+                    <td class="py-2.5 px-1 text-left text-slate-400">${monthYearLabel(t.date)}</td>
                     <td class="py-2.5 px-1 font-bold text-sky-400">${formatCurrency(t.totale)}</td>
                     <td class="py-2.5 px-1 font-semibold ${t.rendimentoEuro >= 0 ? 'text-emerald-400' : 'text-red-400'}">${formatCurrency(t.rendimentoEuro)}</td>
-                    <td class="py-2.5 px-1 font-semibold ${t.rendimentoPct >= 0 ? 'text-emerald-400' : 'text-red-400'}">${t.rendimentoPct.toFixed(2).replace('.', ',')}%</td>
-                </tr>
-            `).join('');
+                    <td class="py-2.5 px-1 font-semibold ${t.rendimentoPct >= 0 ? 'text-emerald-400' : 'text-red-400'}">${pctLabel(t.rendimentoPct)}</td>
+                </tr>`).join('');
+
+                return head + body;
+            }).join('');
+        }
+
+        // Freccia in su = anno aperto (tocca per chiuderlo), freccia in giù = anno chiuso (tocca per aprirlo)
+        function toggleFundYear(year) {
+            const tbody = document.getElementById('fund-tx-table');
+            const head = tbody.querySelector(`tr[data-head="${year}"]`);
+            if (!head) return;
+            const open = head.getAttribute('aria-expanded') !== 'true';
+            head.setAttribute('aria-expanded', String(open));
+            head.querySelector('.fund-chev-wrap').style.transform = `rotate(${open ? 180 : 0}deg)`;
+            tbody.querySelectorAll(`tr[data-year="${year}"]`).forEach(r => {
+                r.classList.toggle('hidden', !open);
+                if (open) quickIn(r);
+            });
         }
 
         // Ricostruisce il menu a tendina degli anni in base a tutti gli anni presenti nei file caricati
@@ -1063,93 +1290,141 @@
             renderRiepilogoTable();
         }
 
-        // Tabella Categoria x Mese (stile riepilogo Numbers): ogni categoria è una riga,
-        // le entrate (es. Stipendio) vengono evidenziate ed elencate per prime
+        // Riepilogo Annuale. I totali mensili (Entrata / Uscita / Investito) si calcolano per TIPO di
+        // movimento, come in Dashboard: la categoria (es. Stipendio, Vinted) non cambia a quale totale appartiene.
+        // La tabella Categoria x Mese contiene solo le uscite.
         function renderRiepilogoTable() {
             const tbody = document.getElementById('riepilogo-table');
             if (!tbody) return;
-            tbody.innerHTML = '';
 
             const yearTxs = allTransactions.filter(t => t.date.getFullYear().toString() === currentRiepilogoYear);
 
-            const catMonthMap = {};
-            const catIsIncome = {};
-
-            yearTxs.forEach(t => {
-                if (t.type === 'Investito') return; // l'investito ha un conteggio separato, non entra nella tabella per categoria
-                if (!catMonthMap[t.category]) catMonthMap[t.category] = new Array(12).fill(0);
-                catMonthMap[t.category][t.date.getMonth()] += t.amount;
-                if (t.type === 'Entrata') catIsIncome[t.category] = true;
-            });
-
-            const cats = Object.keys(catMonthMap).sort((a, b) => {
-                const aInc = catIsIncome[a] ? 0 : 1;
-                const bInc = catIsIncome[b] ? 0 : 1;
-                if (aInc !== bInc) return aInc - bInc;
-                return a.localeCompare(b);
-            });
-
-            // Totali mensili: uscita, entrata, investito (calcolati separatamente dalla tabella per categoria)
             const monthExpense = new Array(12).fill(0);
             const monthIncome = new Array(12).fill(0);
             const monthInvestito = new Array(12).fill(0);
+            const catMonthMap = {}; // categoria -> importi per mese (solo uscite)
 
-            cats.forEach(cat => {
-                const values = catMonthMap[cat];
-                values.forEach((v, i) => {
-                    if (catIsIncome[cat]) monthIncome[i] += v;
-                    else monthExpense[i] += v;
-                });
-            });
             yearTxs.forEach(t => {
-                if (t.type === 'Investito') monthInvestito[t.date.getMonth()] += t.amount;
+                const m = t.date.getMonth();
+                if (t.type === 'Entrata') monthIncome[m] += t.amount;
+                else if (t.type === 'Investito') monthInvestito[m] += t.amount;
+                else if (t.type === 'Uscita') {
+                    monthExpense[m] += t.amount;
+                    if (!catMonthMap[t.category]) catMonthMap[t.category] = new Array(12).fill(0);
+                    catMonthMap[t.category][m] += t.amount;
+                }
             });
 
-            const yearTotalSpent = monthExpense.reduce((s, v) => s + v, 0);
-            const yearTotalIncome = monthIncome.reduce((s, v) => s + v, 0);
-            const yearTotalInvestito = monthInvestito.reduce((s, v) => s + v, 0);
+            const sum = (arr) => arr.reduce((s, v) => s + v, 0);
 
             // La colonna/box "Investito" compare solo se esiste almeno una transazione di quel tipo (come in Dashboard)
             const hasInvestitoRiep = allTransactions.some(t => t.type === 'Investito');
             document.getElementById('riep-widget-box-investito').classList.toggle('hidden', !hasInvestitoRiep);
             document.getElementById('riep-th-investito').classList.toggle('hidden', !hasInvestitoRiep);
 
-            document.getElementById('riep-widget-tot-spesa').innerText = formatCurrency(yearTotalSpent);
-            document.getElementById('riep-widget-tot-entrate').innerText = formatCurrency(yearTotalIncome);
-            document.getElementById('riep-widget-tot-investito').innerText = formatCurrency(yearTotalInvestito);
+            document.getElementById('riep-widget-tot-spesa').innerText = formatCurrency(sum(monthExpense));
+            document.getElementById('riep-widget-tot-entrate').innerText = formatCurrency(sum(monthIncome));
+            document.getElementById('riep-widget-tot-investito').innerText = formatCurrency(sum(monthInvestito));
 
             // Lista mensile (vista RIEPILOGO): un mese per riga, in stile Database Movimenti.
-            // Dove l'importo è 0 la cella resta vuota invece di mostrare "0,0€"
-            const monthlyList = document.getElementById('riep-monthly-list');
-            if (monthlyList) {
-                monthlyList.innerHTML = monthExpense.map((v, i) => `
-                    <tr class="hover:bg-[#21262d]">
-                        <td class="py-3 px-1 text-left font-semibold text-slate-200">${monthNames[i]}</td>
-                        <td class="py-3 px-1 text-right font-bold text-red-400">${v ? formatCurrency(v) : ''}</td>
-                        <td class="py-3 px-1 text-right font-bold text-emerald-400">${monthIncome[i] ? formatCurrency(monthIncome[i]) : ''}</td>
-                        <td class="py-3 px-1 text-right font-bold text-[#eab308] ${hasInvestitoRiep ? '' : 'hidden'}">${monthInvestito[i] ? formatCurrency(monthInvestito[i]) : ''}</td>
-                    </tr>
-                `).join('');
-            }
+            // Dove l'importo è 0 la cella resta vuota invece di mostrare "0,0€".
+            // Toccando il nome del mese si apre il popup con i movimenti di quel mese
+            document.getElementById('riep-monthly-list').innerHTML = monthExpense.map((v, i) => `
+                <tr class="hover:bg-[#21262d]">
+                    <td onclick="openMonthPopup(${i})" class="py-3 px-1 text-left font-semibold text-slate-200 cursor-pointer active:bg-[#21262d]">
+                        <span class="inline-flex items-center gap-1">${monthNames[i]}<svg class="w-4 h-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+                    </td>
+                    <td class="py-3 px-1 text-right font-bold text-red-400">${v ? formatCurrency(v) : ''}</td>
+                    <td class="py-3 px-1 text-right font-bold text-emerald-400">${monthIncome[i] ? formatCurrency(monthIncome[i]) : ''}</td>
+                    <td class="py-3 px-1 text-right font-bold text-[#eab308] ${hasInvestitoRiep ? '' : 'hidden'}">${monthInvestito[i] ? formatCurrency(monthInvestito[i]) : ''}</td>
+                </tr>
+            `).join('');
 
-            // Tabella Categoria: le entrate (es. Stipendio) sono già riepilogate nel box "Entrata" sopra,
-            // quindi qui restano solo le categorie di spesa
-            cats.filter(cat => !catIsIncome[cat]).forEach(cat => {
+            // Tabella Categoria: il mese con la spesa più alta di ogni categoria è evidenziato in rosso
+            tbody.innerHTML = Object.keys(catMonthMap).sort((a, b) => a.localeCompare(b)).map(cat => {
                 const values = catMonthMap[cat];
-                const total = values.reduce((s, v) => s + v, 0);
-
-                // Mese con la spesa più alta per questa categoria, evidenziato in rosso
                 let maxIdx = -1, maxVal = 0;
                 values.forEach((v, i) => { if (v > maxVal) { maxVal = v; maxIdx = i; } });
 
-                tbody.innerHTML += `
+                return `
                     <tr class="hover:bg-[#21262d]">
-                        <td class="sticky left-0 bg-[#161b22] py-2.5 px-3 text-left font-semibold text-slate-200 whitespace-nowrap z-10">${cat}</td>
+                        <td class="sticky left-0 bg-[#161b22] py-2.5 px-3 text-left font-semibold text-slate-200 whitespace-nowrap z-10">${esc(cat)}</td>
                         ${values.map((v, i) => `<td class="py-2.5 px-3 ${i === maxIdx ? 'text-red-400 font-black' : 'text-slate-300'}">${v ? formatCurrency(v) : ''}</td>`).join('')}
-                        <td class="py-2.5 px-3 font-bold text-slate-400">${formatCurrency(total)}</td>
-                    </tr>
-                `;
-            });
+                        <td class="py-2.5 px-3 font-bold text-slate-400">${formatCurrency(sum(values))}</td>
+                    </tr>`;
+            }).join('');
+        }
+
+        // ===== POPUP MOVIMENTI DEL MESE (Riepilogo Annuale, sola lettura) =====
+        const MP_GROUPS = [
+            { type: 'Entrata',   label: 'Entrata',   plural: 'Entrate',   icon: 'arrow-down-left', color: 'text-emerald-400' },
+            { type: 'Uscita',    label: 'Uscita',    plural: 'Uscite',    icon: 'arrow-up-right',  color: 'text-red-400' },
+            { type: 'Investito', label: 'Investito', plural: 'Investito', icon: 'line-chart',      color: 'text-[#eab308]' }
+        ];
+
+        function openMonthPopup(monthIdx) {
+            const txs = allTransactions.filter(t => t.date.getFullYear().toString() === currentRiepilogoYear && t.date.getMonth() === monthIdx);
+            const rowsOf = (type) => txs.filter(t => t.type === type)
+                .sort((a, b) => (b.date - a.date) || (b.id - a.id)); // come il Database: i più recenti in alto
+
+            document.getElementById('month-popup-title').innerText = `${monthNames[monthIdx]} ${currentRiepilogoYear}`;
+
+            // Le tre icone con i totali ci sono sempre, anche se un tipo non ha movimenti
+            document.getElementById('month-popup-summary').innerHTML = MP_GROUPS.map(g => `
+                <div class="min-w-0 bg-[#0d1117] border border-[#30363d] rounded-2xl px-2 py-3 text-center ${g.color}">
+                    <i data-lucide="${g.icon}" class="w-5 h-5 mx-auto"></i>
+                    <div class="mt-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">${g.label}</div>
+                    <div class="mt-0.5 truncate text-[15px] font-black">${formatCurrency(rowsOf(g.type).reduce((s, t) => s + t.amount, 0))}</div>
+                </div>
+            `).join('');
+
+            // Sotto: tutte le entrate, poi tutte le uscite, poi l'investito (stessa griglia del Database, senza filtri né azioni)
+            const groupsHtml = MP_GROUPS.map(g => {
+                const rows = rowsOf(g.type);
+                if (rows.length === 0) return '';
+                return `
+                    <tbody class="divide-y divide-[#30363d]/50 font-medium">
+                        <tr>
+                            <td colspan="4" class="pt-4 pb-2 px-1 text-left">
+                                <span class="inline-flex items-center gap-2 text-xs font-black uppercase tracking-wider ${g.color}">
+                                    <i data-lucide="${g.icon}" class="w-4 h-4"></i>${g.plural}<span class="text-slate-500">· ${rows.length}</span>
+                                </span>
+                            </td>
+                        </tr>
+                        ${rows.map(t => `
+                        <tr class="hover:bg-[#21262d]">
+                            <td class="py-3 font-semibold ${g.color}">${t.rawDate}</td>
+                            <td class="py-3 font-semibold text-slate-200">${esc(t.category)}</td>
+                            <td class="py-3 font-bold ${g.color}">${formatCurrency(t.amount)}</td>
+                            <td class="py-3 text-slate-400 text-xs">${esc(t.notes)}</td>
+                        </tr>`).join('')}
+                    </tbody>`;
+            }).join('');
+
+            const body = document.getElementById('month-popup-body');
+            body.innerHTML = txs.length === 0
+                ? '<div class="py-12 text-center text-sm font-semibold text-slate-500">Nessun movimento in questo mese</div>'
+                : `<table class="w-full text-center text-sm">
+                       <thead>
+                           <tr class="text-slate-400 font-bold">
+                               <th class="th-sticky bg-[#161b22] pt-3 pb-2 w-16">Data</th>
+                               <th class="th-sticky bg-[#161b22] pt-3 pb-2 w-24">Categoria</th>
+                               <th class="th-sticky bg-[#161b22] pt-3 pb-2 w-20">Importo</th>
+                               <th class="th-sticky bg-[#161b22] pt-3 pb-2">Note</th>
+                           </tr>
+                       </thead>
+                       ${groupsHtml}
+                   </table>`;
+            body.scrollTop = 0;
+            lucide.createIcons();
+
+            document.getElementById('month-popup').classList.remove('hidden');
+            document.body.style.overflow = 'hidden'; // la pagina sotto non scorre mentre il popup è aperto
+        }
+
+        function closeMonthPopup() {
+            document.getElementById('month-popup').classList.add('hidden');
+            document.body.style.overflow = '';
         }
 
         function parseItalianDate(str) {
@@ -1791,7 +2066,8 @@
                 const t = e.touches[0];
                 const sidebarClosed = document.getElementById('sidebar').classList.contains('-translate-x-full');
                 const modalOpen = !document.getElementById('first-launch-modal').classList.contains('hidden')
-                    || !document.getElementById('edit-tx-modal').classList.contains('hidden');
+                    || !document.getElementById('edit-tx-modal').classList.contains('hidden')
+                    || !document.getElementById('month-popup').classList.contains('hidden');
                 tracking = e.touches.length === 1 && t.clientX <= EDGE && sidebarClosed && !modalOpen;
                 startX = t.clientX; startY = t.clientY;
             }, { passive: true });
